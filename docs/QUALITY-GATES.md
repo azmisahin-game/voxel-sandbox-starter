@@ -19,6 +19,7 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] Collecting one of the five star shards updates the counter and hides that shard.
 - [ ] Solo shard progress survives reload; multiplayer discoveries appear for every player in the room.
 - [ ] Player cannot walk through a tree trunk or a block placed at body height.
+- [ ] Holding jump while airborne slows the fall on Windows and iPad touch controls.
 - [ ] Keyboard movement and mouse look work on Windows.
 - [ ] Touch movement, touch look, jump, mine and place buttons work on a physical iPad.
 - [ ] All eight hotbar slots fit on mobile widths.
