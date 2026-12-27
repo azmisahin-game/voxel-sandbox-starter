@@ -1,8 +1,8 @@
 # Little Realms
 
-**An original 3D creative adventure and social world for iPad and Windows.**
+**An original 3D creative adventure and social world for Android, iPad and Windows.**
 
-Little Realms combines block building, third-person exploration, character movement, small shared creative activities and invite-only co-op. It is a browser-first web app with touch controls on iPad and keyboard/mouse on Windows.
+Little Realms combines block building, third-person exploration, character movement, small shared creative activities and invite-only co-op. It is a browser-first web app with touch controls on Android and iPad, and keyboard/mouse on Windows.
 
 ## Current status
 
@@ -24,7 +24,7 @@ Little Realms combines block building, third-person exploration, character movem
 - [x] Last 40 drawing strokes transferred to new room members
 - [x] Solo artwork stored locally on the device
 - [x] Date-gated local celebration scene and calendar tests
-- [ ] Physical iPad/Windows performance and interaction testing
+- [ ] Physical Android/iPad/Windows performance and interaction testing
 - [ ] Cross-network private room acceptance testing
 - [ ] Full capsule collision, inventory stacks and named world slots
 - [ ] More outfits, accessories, emotes and photo mode
@@ -46,7 +46,7 @@ The invitation URL is a bearer secret: anyone who receives the complete link can
 ## Controls
 
 - Windows: WASD to move, mouse to orbit, Space to jump and hold while airborne to glide, left-click to mine, right-click or E to place.
-- iPad: left joystick to move, drag the world to orbit, hold the jump button while airborne to glide, and use the on-screen mine/place buttons.
+- Android/iPad: left joystick to move, drag the world to orbit, hold the jump button while airborne to glide, and use the on-screen mine/place buttons. For Android, use current Chrome and reload the page after each published update.
 - Select construction materials using the hotbar; keyboard shortcuts are 1–9, 0, - and =.
 
 ## Development
