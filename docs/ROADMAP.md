@@ -32,10 +32,11 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] Fixed safe display-name list, no open text or voice chat
 - [x] Bounded/rate-limited player presence updates and simple remote avatars
 - [x] Shared block break/place with server validation and persisted room state
-- [x] Host lock, kick, close room and automatic data expiry
+- [x] Host lock, kick, close room and inactivity-based data expiry
+- [x] Same-device host resume using a browser-local owner key
 - [ ] Deploy the Worker to the owner's Cloudflare Free account
 - [ ] Two-client integration tests and physical iPad/Windows playtest
-- [ ] Reconnect flow, stronger movement authority and automated security tests
+- [ ] Automatic guest reconnect, stronger movement authority and automated security tests
 - [ ] Survival co-op with server-owned inventory/crafting
 
 ## v0.4.0 — Survival and crafting
