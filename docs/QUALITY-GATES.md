@@ -12,26 +12,28 @@ A change is ready to merge only when the applicable checks pass.
 
 ## Manual single-player acceptance
 
-- [ ] Start screen opens and the user can enter the Creative preview.
+- [ ] Start screen opens and the user can enter Creative mode.
+- [ ] Meadow, sun-dune and frost-peak regions are visibly distinct.
+- [ ] The lagoon, crystal landmark, ruins, clouds and day/night cycle render correctly.
+- [ ] Wildlife sits on the terrain and animates without obvious clipping.
 - [ ] Keyboard movement and mouse look work on Windows.
 - [ ] Touch movement, touch look, jump, mine and place buttons work on a physical iPad.
-- [ ] UI controls do not trigger accidental page zoom or scroll.
-- [ ] Block placement and removal update the visible world.
+- [ ] All eight hotbar slots fit on mobile widths.
 - [ ] Save then reload restores blocks and player position.
 - [ ] Export then import restores the same world.
 - [ ] No runtime errors during a ten-minute play session.
 - [ ] Canvas size and memory remain stable after orientation changes.
 - [ ] PWA launches from the home screen after install.
-- [ ] Previously loaded app launches offline (after a successful online load).
+- [ ] Previously loaded solo app launches offline.
 
 ## Public quick-play acceptance
 
 - [ ] Solo mode works when PeerJS Cloud is unavailable.
-- [ ] Entering quick play automatically claims or joins a public room without invite codes.
-- [ ] Two devices on separate home networks can join the same quick-play room.
-- [ ] A room caps at four players; a full room causes the client to try the next slot.
+- [ ] Quick play automatically claims or joins a public room without invite codes.
+- [ ] A room holds at most four players total; a full room is skipped.
+- [ ] Two devices on separate home networks can join the same room.
 - [ ] Player movement and block changes synchronize to all room clients.
-- [ ] Host can kick guests, lock new joins and close a room.
+- [ ] Host can kick guests, lock new joins and close the room.
 - [ ] Closing the host tab disconnects the room without corrupting solo saves.
 - [ ] No chat, voice, direct messaging, personal profile, ads or analytics are present.
 - [ ] Test on physical iPad Safari and Windows Chrome/Edge.
