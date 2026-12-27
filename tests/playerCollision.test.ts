@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BlockWorld } from '../src/game/BlockWorld';
 
 describe('player block collision',()=>{
-  let world:BlockWorld;
+  let world:BlockWorld|undefined;
 
   afterEach(()=>{
     if(world) {
