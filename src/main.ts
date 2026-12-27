@@ -29,6 +29,7 @@ const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
 const friendsPlayersArea=$('#friends-players-area');
 const friendsPlayerList=$('#friends-player-list');
+const friendsNewInvite=$('#friends-new-invite') as HTMLButtonElement;
 const friendsLock=$('#friends-lock') as HTMLButtonElement;
 const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
 const joinInviteButton=$('#join-invite') as HTMLButtonElement;
@@ -148,6 +149,7 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     friendsPlayerList.appendChild(row);
   }
   friendsPlayersArea.hidden=false;
+  friendsNewInvite.hidden=!multiplayer.isHost;
   friendsLock.hidden=!multiplayer.isHost;
   friendsCloseRoom.hidden=!multiplayer.isHost;
   friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
@@ -291,13 +293,25 @@ friendsCreate.addEventListener('click',async()=>{
 friendsResume.addEventListener('click',async()=>{
   friendsResume.disabled=true;friendsStatus.textContent='Önceki özel dünyan açılıyor…';
   try {
-    const inviteUrl=await multiplayer.resumeHostRoom(pickSafePlayerName());
-    friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;
+    await multiplayer.resumeHostRoom(pickSafePlayerName());
+    friendsInviteArea.hidden=true;
     friendsResume.hidden=true;friendsCreate.hidden=true;friendsPlayersArea.hidden=false;
-    friendsStatus.textContent='Özel dünyan geri yüklendi. Yeni davet bağlantısını arkadaşlarına gönderebilirsin.';
+    friendsStatus.textContent='Özel dünyan geri yüklendi. Yeni davet oluşturmak için aşağıdaki düğmeyi kullanabilirsin.';
   } catch(error) {
     friendsStatus.textContent=error instanceof Error?error.message:'Özel dünya açılamadı.';
     friendsResume.disabled=false;
+  }
+});
+friendsNewInvite.addEventListener('click',async()=>{
+  friendsNewInvite.disabled=true;friendsStatus.textContent='Yeni davet bağlantısı hazırlanıyor…';
+  try {
+    const inviteUrl=await multiplayer.createInviteLink();
+    friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;
+    friendsStatus.textContent='Yeni davet bağlantın hazır. Bu bağlantı 24 saat geçerlidir.';
+  } catch(error) {
+    friendsStatus.textContent=error instanceof Error?error.message:'Davet bağlantısı oluşturulamadı.';
+  } finally {
+    friendsNewInvite.disabled=false;
   }
 });
 $('#friends-copy-link').addEventListener('click',()=>{
