@@ -38,3 +38,15 @@
 
 .invite-code-textarea{display:block;width:100%;min-height:116px;max-height:190px;resize:vertical;padding:10px;border:1px solid #cbdfe3;border-radius:10px;color:#315d74;background:#fff;font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:text;overflow-wrap:anywhere}
 .friends-invite-area textarea::placeholder{color:#9aafb6}
+
+/* Eight-slot palette scaling keeps the expanded tool bar usable on narrow phones. */
+@media(max-width:540px){
+  .hotbar{gap:3px;padding:6px}
+  .hotbar-slot{width:36px;height:42px}
+  .block-swatch{width:19px;height:19px}
+}
+@media(max-width:380px){
+  .hotbar{gap:2px;padding:5px}
+  .hotbar-slot{width:32px;height:39px}
+  .block-swatch{width:17px;height:17px}
+}
