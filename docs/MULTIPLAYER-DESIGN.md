@@ -1,123 +1,110 @@
-# Multiplayer design — Friends-only co-op
+# Multiplayer design — private friends-only co-op
 
 ## Product decision
 
-Little Realms will support both:
-- Solo play that remains fully usable without a network connection.
-- Private cooperative play where a small group builds and explores one shared world.
+Little Realms supports two independent play paths:
+- Solo play, which remains available offline and stores saves locally.
+- Private Creative co-op, where a small invited group builds in one shared world.
 
-The first multiplayer release is **Creative co-op**, not public matchmaking. Survival co-op follows after inventory, crafting, tools and world persistence have stable server-side rules.
+Survival co-op will follow only after inventory, crafting, tools, resources and progression have stable server-side rules.
 
 ## Player experience
 
-1. The world owner chooses **Play with friends** from the world menu.
-2. The server creates a private room and returns a shareable invitation.
-3. Each invited friend opens the link on iPad Safari or Windows Chrome/Edge.
-4. The guest enters a short, child-safe display name selected from a built-in list.
-5. The room owner approves the waiting guest.
-6. Everyone sees the same players and shared block changes.
-7. The owner can lock the room, remove a guest, or close the session.
+1. The world owner enters their world and chooses **Arkadaşlar → Özel oda oluştur**.
+2. The room service stores a copy of the current block world and returns a private invitation link.
+3. The owner sends that link directly to up to three friends.
+4. A friend opens the link on iPad Safari or Windows Chrome/Edge and chooses **Davet bağlantısıyla katıl**.
+5. The friend waits in the room's pending list.
+6. The owner approves the friend. Only then can that player move in the shared world or edit blocks.
+7. Everyone sees the approved players and shared block changes.
+8. The owner can lock new joins, remove a guest, or close the room.
 
-Initial cap: **4 players total** (the owner plus up to three friends). A room can be locked at any time. No public room browser, random matchmaking, text chat, voice chat, direct messages, or open friend search.
+The room limit is **four players total**: the owner and up to three friends. There is no public room browser, random matchmaking, text chat, voice chat, direct messaging, open friend search, or stranger pairing.
 
-## Recommended networking architecture
+## Implemented architecture
 
-Use **Colyseus with its TypeScript SDK** as the real-time multiplayer layer.
+The current implementation uses Cloudflare Workers and SQLite-backed Durable Objects rather than a paid game-server service.
 
-- GitHub Pages remains the static client host. It is not the game server.
-- A separate Node.js/Colyseus process hosts authoritative private rooms over secure WebSockets (WSS).
-- The client uses `@colyseus/sdk` and connects through a public `VITE_MULTIPLAYER_URL` build-time setting.
-- The server, not a browser client, owns shared room state and validates player movement, block placement/removal, permissions, rate limits and world edits.
-- Clients send small intentions (move, jump, break block, place block); they must not be trusted to submit arbitrary player positions, inventory, or complete world snapshots.
-- The room server broadcasts validated state changes to everyone in that room.
-- A server-side persistence adapter stores owner worlds and saves snapshots. Local IndexedDB and JSON export remain available as offline backup and transfer options.
+- GitHub Pages serves the static Vite/Three.js game client.
+- A separate Cloudflare Worker exposes the room API and WebSocket endpoint.
+- Each room has its own Durable Object instance and stores the shared seed, block world, membership, invitation hashes and short-lived connection-ticket hashes.
+- The client connects only when a player chooses co-op. The multiplayer base URL is supplied at build time through VITE_MULTIPLAYER_URL.
+- WebSockets use Cloudflare's Hibernation API so idle sockets do not keep the Durable Object continuously active.
+- Player positions are carried in hibernation-safe WebSocket attachments and broadcast to room members. The server checks allowed world bounds, update rate and maximum movement distance. This is a bounded movement check, not a complete authoritative physics simulation.
+- Block place/remove actions are validated by the room service, persisted to the room object and broadcast to approved players.
+- Solo IndexedDB saves and JSON export/import remain separate and continue to work when the room service is unavailable.
 
-Colyseus is a good fit because its room model isolates groups, it synchronizes shared state, and it provides private/locked room and join-by-ID flows. See the official links in the references section.
+The Worker source is server/src/index.js and its deployment configuration is wrangler.jsonc. The manual no-cost setup is in FREE-MULTIPLAYER-SETUP.md.
 
-## Invitation security
+## Invitation and room security
 
-A Colyseus private room is hidden from public matchmaking, but a room ID by itself is not a secret: anyone who obtains it may attempt to join by ID. Therefore **private visibility is not sufficient authorization**.
+- Room IDs are random identifiers and are not treated as passwords.
+- The owner secret, invite token and one-time connection tickets are generated with cryptographically secure randomness.
+- Only SHA-256 hashes of the owner secret, invite tokens and connection tickets are stored in room state.
+- An invitation expires after 24 hours and can be used up to three times.
+- A connection ticket expires after 60 seconds and can be used once.
+- The server checks the invitation before creating a pending guest seat.
+- A guest remains pending and cannot move or edit until the owner approves.
+- The server enforces four active seats, a fixed safe display-name list, room bounds, block types, edit rate limits and message-size limits.
+- Only the host can approve, kick, lock or close the room.
+- A room can be locked or closed. There is not yet a separate per-link revocation button.
+- The room is automatically deleted after seven days. If the owner closes it sooner, stored room data is deleted after a 24-hour grace period.
+- The application does not request real names, email addresses, phone numbers, ages or location data. It does not implement chat or analytics.
 
-The implementation must:
-- Generate invitation tokens using a cryptographically secure random source on the server.
-- Bind each invitation to one room, with expiry, limited use count and revocation.
-- Store only a hash of each invite token server-side.
-- Validate the invite token during the room join authentication hook.
-- Put every new guest in a pending/visitor state until the owner approves them.
-- Keep guests unable to move, edit blocks or change settings before approval.
-- Rate-limit invite validation and join attempts.
-- Enforce `maxClients: 4` and explicit host-only controls on the server.
-- Provide explicit leave, kick, lock and close-room actions.
-- Use short reconnect windows and per-session reconnect credentials; never treat a room ID as a reconnect credential.
-- Avoid logging invite tokens, player IP addresses, or personal details.
-
-The room owner is the authority for approvals and moderation within that session. A parent can supervise by creating/hosting the room. Do not add public chat or user-generated names in the first multiplayer release.
+An invitation link can still be forwarded by its recipient, so the owner's approval remains mandatory. These safeguards reduce exposure but do not guarantee that an invitation stays private.
 
 ## Child-safety defaults
 
 - No public lobbies or room discovery.
 - No random pairing with strangers.
 - No text, voice or direct messaging.
-- Display names come from a curated list of harmless names; no real names, email, phone or age are requested.
-- Use a small set of preset emotes only if social expression is needed.
-- Owner approval is required for each new guest.
-- The owner can remove a player and lock the room immediately.
-- No ads, behavioral tracking or third-party analytics.
-- Keep network data minimal and document retention/deletion.
+- Display names are selected from a curated list; user-entered names are not accepted by the room service.
+- Owner approval is required for each guest.
+- The owner can remove a guest, lock future joins or close the room.
+- No ads, behavioral tracking or third-party analytics are part of the game.
+- Room data has a defined expiry, and no application-level IP-address storage is implemented.
 
-These are product safeguards, not a guarantee that an invite link cannot be shared. The host approval step remains mandatory.
+## Current implementation status
 
-## Phased delivery
+The first room-service and client integration is written, but the service has **not yet been deployed to the owner's Cloudflare account**. The online feature is therefore not live until the Free-plan setup steps have been completed and a two-device test has passed.
 
-### Multiplayer M1 — private Creative room
-- Server skeleton and local development instructions.
-- Create a private room, issue expiring invite, join by invite.
-- Pending guest approval, owner/kick/lock/close controls.
-- Four-player presence, display names from a fixed safe list.
-- Server-validated player movement with interpolation.
-- Disconnect/reconnect and room-full handling.
-- Automated two-client room tests.
+Implemented in code:
+- Private room creation with a four-player cap.
+- Hashed, expiring and limited-use invitation tokens.
+- One-time connection tickets.
+- Pending guests and host approval.
+- Host lock, kick and close controls.
+- Shared world snapshot, server-validated block edits and basic player position updates.
+- Short-lived room retention with automatic deletion.
+- A fixed, child-safe display-name list and no chat protocol.
 
-### Multiplayer M2 — shared building
-- Server-validated block break/place messages.
-- Shared world updates and deterministic edit ordering.
-- Save the shared world on the server for the owner.
-- Guest permissions and graceful host departure.
-- Abuse controls: message rate, map bounds, action distance and payload sizes.
-
-### Multiplayer M3 — cooperative Survival
-- Server-owned inventory, tools, crafting, resources, health and world progression.
-- Server-side NPC/animal state where needed.
-- Save/restore and migration tests for all shared state.
+Not yet verified:
+- Cloudflare deployment and production URL configuration.
+- Two independent browser clients connecting over WSS.
+- Real iPad Safari and Windows Chrome/Edge playtesting.
+- Robust reconnect/rejoin after network loss.
+- Dedicated automated security and room integration tests.
+- Server-authoritative collision/physics and anti-cheat beyond movement bounds/rate checks.
 
 ## Hosting and cost decision
 
-The Colyseus framework is open-source (MIT) and can be self-hosted on a Node.js server. Colyseus Cloud is an optional managed service; its published pricing currently starts at **US$15/month per location** and it has no free tier. Do not create a paid service, add a payment method, or deploy a billable server without the repository owner explicitly choosing that option.
+The intended deployment is Cloudflare Workers Free with SQLite-backed Durable Objects. No paid hosting, managed game-server subscription, custom domain or billing plan is required by the design. GitHub Pages remains the static client host.
 
-The first implementation milestone should run locally and use a configurable server URL. Choose the production host only after the room tests and a basic iPad/Windows playtest pass.
+Free service quotas are finite. Exceeding a free Durable Objects limit can cause room operations to fail until the daily limit resets. Do not upgrade or add a paid plan to work around a limit without an explicit cost decision by the owner.
+
+See FREE-MULTIPLAYER-SETUP.md for the current free-tier limits and the one-time deployment procedure.
 
 ## Acceptance tests
 
-- A solo world still works with the multiplayer server unreachable.
-- A private room does not appear in public room listings.
-- A room ID without a valid invitation token cannot join.
-- An expired, revoked or over-used invite is rejected.
-- A guest remains read-only until the owner approves.
+- Solo play remains usable with the Worker unavailable.
+- A room ID alone cannot be used to join.
+- An expired, over-used or invalid invite is rejected.
+- A pending guest cannot move or edit blocks.
+- Host approval enables a guest.
 - A fifth player is rejected.
-- One player's accepted movement and block edits appear for the others.
-- Invalid, out-of-range and over-rate-limit actions are rejected server-side.
-- Owner can kick a guest, lock the room and close the room.
-- Reconnect restores only the correct player's seat.
-- Owner's world can be restored after the room process restarts.
-- No chat, voice, public lobby, or third-party account system is present.
-- Test both iPadOS Safari and Windows Chrome/Edge with at least two real clients.
-
-## Official references
-
-- [Colyseus overview](https://docs.colyseus.io/)
-- [Rooms and shared state](https://docs.colyseus.io/room)
-- [Private, locked and unlisted room visibility](https://docs.colyseus.io/matchmaker/visibility)
-- [Room join authentication](https://docs.colyseus.io/auth/room)
-- [TypeScript client SDK](https://docs.colyseus.io/sdk)
-- [Deployment guide](https://docs.colyseus.io/deployment)
-- [Colyseus Cloud pricing](https://colyseus.io/pricing/)
+- Accepted player movement and block changes appear for the other approved players.
+- Invalid block types, out-of-bounds edits and over-rate-limit actions are rejected.
+- The owner can kick a guest, lock the room and close the room.
+- Closed rooms and seven-day-old rooms are eventually deleted.
+- No chat, voice, public lobby, open matchmaking or third-party tracking is present.
+- Test on iPadOS Safari and Windows Chrome/Edge with at least two real clients.
