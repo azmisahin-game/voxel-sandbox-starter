@@ -19,7 +19,7 @@
 - `src/game/terrain.ts`: deterministic biome assignment, height field and world radius.
 - `src/game/creatures.ts`: small procedurally modelled wildlife and deterministic wandering.
 - `src/game/birthdayFestival.ts`: local-calendar-gated procedural celebration scene; no external assets.
-- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick and movement.
+- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick, step-aware movement and block collision.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
 - `src/game/multiplayer.ts`: PeerJS Cloud rendezvous, browser-hosted WebRTC rooms and state synchronization.
@@ -37,6 +37,8 @@
 The current theoretical room-slot ceiling is 12×4 = 48 players distributed over separate rooms. This is not a guaranteed PeerJS Cloud capacity or a promise of stable global concurrency. PeerJS documents that a single browser peer generally handles a handful of concurrent connections well; the four-player cap keeps each browser-host to three guest links.
 
 Quick play is a public matchmaking pool, not a private friend-room service. No account, invitation code or user-managed server is required, but PeerJS Cloud and public ICE endpoints are external dependencies with no uptime guarantee from this project.
+
+The player controller uses a lightweight horizontal footprint test against nearby block cells. It is a first collision layer, not a full capsule/physics engine; slopes, stairs and moving entities still need dedicated work.
 
 ## Boundaries
 
