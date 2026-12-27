@@ -16,17 +16,20 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] Meadow, sun-dune and frost-peak regions are visibly distinct.
 - [ ] The lagoon, crystal landmark, ruins, clouds and day/night cycle render correctly.
 - [ ] Wildlife sits on the terrain and animates without obvious clipping.
-- [ ] Pırıltı appears near the spawn and opens the correct dialogue when approached.
-- [ ] Collecting one of the five star shards updates the counter and hides that shard.
-- [ ] Solo shard progress survives reload; multiplayer discoveries appear for every player in the room.
+- [ ] Pırıltı appears near spawn and opens the correct dialogue when approached.
+- [ ] Collecting a star shard updates the counter and hides that shard.
+- [ ] Solo shard progress and solo drawing history survive reload.
+- [ ] All twelve block types can be selected and placed, including transparent glass and glowstone.
+- [ ] Twelve-slot hotbar remains usable on narrow touch screens.
 - [ ] Player cannot walk through a tree trunk or a block placed at body height.
-- [ ] Third-person camera remains behind the character and responds to mouse/touch orbit.
-- [ ] Character legs/arms animate while moving; the wind-cape opens during glide.
-- [ ] Holding jump while airborne provides forward glide and slows descent on Windows and iPad touch controls.
-- [ ] Ambient/effect audio starts after the user gesture and can be muted.
+- [ ] Third-person camera follows behind the character and responds to mouse/touch orbit.
+- [ ] Character legs/arms animate while moving; the wind cape opens during glide.
+- [ ] Holding jump while airborne provides forward glide and slows descent.
+- [ ] Ambient/effect audio starts after a user gesture and can be muted.
+- [ ] Shared drawing studio opens without moving the player; palette, eraser, undo and PNG export work.
+- [ ] Canvas redraws correctly after the panel opens and after device orientation changes.
 - [ ] Keyboard movement and mouse camera work on Windows.
 - [ ] Touch movement, touch look, jump, mine and place buttons work on a physical iPad.
-- [ ] All eight hotbar slots fit on mobile widths.
 - [ ] Save then reload restores blocks and player position.
 - [ ] Export then import restores the same world.
 - [ ] No runtime errors during a ten-minute play session.
@@ -36,13 +39,15 @@ A change is ready to merge only when the applicable checks pass.
 
 ## Private co-op acceptance
 
-- [ ] Solo mode works when PeerJS Cloud is unavailable.
-- [ ] Host can create a private room and copy the invitation URL.
-- [ ] An invited browser can open the URL and join with its room token.
+- [ ] Host creates a private room and copies the invitation URL.
+- [ ] An invited browser opens the URL and joins with its room token.
 - [ ] A client without the correct token is rejected.
 - [ ] A room holds at most four players total.
-- [ ] Each approved player receives a unique palette color within the room.
-- [ ] Player movement, gliding poses and block changes synchronize to all room clients.
+- [ ] Each approved player receives a distinct room palette.
+- [ ] Player movement, gliding, blocks and shared drawing strokes synchronize to all room clients.
+- [ ] A joining guest receives the last 40 drawing strokes.
+- [ ] A player can undo only their own drawing stroke.
+- [ ] Only the host can clear the shared canvas.
 - [ ] Host can kick guests, lock new joins and close the room.
 - [ ] Closing the host tab disconnects the room without corrupting solo saves.
 - [ ] No chat, voice, direct messaging, personal profile, ads or analytics are present.
