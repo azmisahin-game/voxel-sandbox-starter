@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { hash2D, terrainHeight } from './terrain';
+import { hash2D } from './terrain';
 
 type Wanderer = {
   group: THREE.Group;
@@ -128,7 +128,7 @@ export class FriendlyCreatures {
       const angle=time*creature.speed+creature.phase;
       const x=creature.originX+Math.sin(angle)*creature.radius;
       const z=creature.originZ+Math.cos(angle*0.83)*creature.radius*0.72;
-      const ground=terrainHeight(Math.round(x),Math.round(z),1337);
+      const ground=this.surfaceHeight(x,z)+0.5;
       if(creature.kind==='bunny') {
         const hopping=Math.pow(Math.max(0,Math.sin(angle*2.1)),5)*0.34;
         creature.group.position.set(x,ground+0.05+hopping,z);
