@@ -12,6 +12,7 @@ Little Realms is a browser-first world for building, exploring and playing with 
 - [x] Procedural friendly bunnies and butterflies
 - [x] Eight build materials, including sand, snow and star crystal
 - [x] Basic first-person movement, mouse look and touch joystick/look
+- [x] Hold-to-glide movement after jumping on Windows and iPad
 - [x] Block mining, placement and local world save/load
 - [x] JSON world backup import/export
 - [x] PWA shell, service worker, CI and GitHub Pages deployment
