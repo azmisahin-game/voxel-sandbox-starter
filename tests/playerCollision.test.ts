@@ -44,6 +44,21 @@ describe('player block collision',()=>{
     expect(world.canPlaceBlockAt(x+2,world.surfaceHeight(x+2,z)+1,z,player)).toBe(true);
   });
 
+  it('can target and break a block beyond the old seven-unit third-person ray limit',()=>{
+    const scene=new THREE.Scene();
+    world=new BlockWorld(scene);
+    const target={x:0,y:16,z:0,type:'stone' as const};
+    world.applyRemoteBlockEdit('place',target);
+    const camera=new THREE.PerspectiveCamera(72,1,0.1,120);
+    camera.position.set(0,16,12);
+    camera.lookAt(0,16,0);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+
+    expect(world.castFrom(camera)).toBeDefined();
+    expect(world.breakTargetRecord(camera)).toMatchObject(target);
+  });
+
   it('rejects placement in an already occupied cell',()=>{
     world=new BlockWorld(new THREE.Scene());
     const x=18;
