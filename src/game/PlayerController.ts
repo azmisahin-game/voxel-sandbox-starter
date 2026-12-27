@@ -48,9 +48,16 @@ export class PlayerController {
       if (key === ' ' && !event.repeat) this.jumpQueued = true;
     });
     window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
-    window.addEventListener('blur', () => {
+    const clearInput = () => {
       this.keys.clear();
       this.glideHeld = false;
+      this.lookPointer = null;
+      this.moveX = 0;
+      this.moveY = 0;
+    };
+    window.addEventListener('blur', clearInput);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearInput();
     });
     document.addEventListener('mousemove', event => {
       if (this.paused || document.pointerLockElement !== this.canvas) return;
@@ -65,12 +72,19 @@ export class PlayerController {
         if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock?.();
         return;
       }
+      event.preventDefault();
       this.lookPointer = event.pointerId;
       this.lastTouchX = event.clientX;
       this.lastTouchY = event.clientY;
-      this.canvas.setPointerCapture(event.pointerId);
+      // Pointer capture is supported by modern Android browsers, but keep
+      // window-level move handling below as a fallback for embedded browsers.
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Window pointer events still keep camera dragging responsive.
+      }
     });
-    this.canvas.addEventListener('pointermove', event => {
+    window.addEventListener('pointermove', event => {
       if (event.pointerId !== this.lookPointer || event.pointerType === 'mouse') return;
       const dx = event.clientX - this.lastTouchX;
       const dy = event.clientY - this.lastTouchY;
@@ -84,8 +98,8 @@ export class PlayerController {
     const release = (event: PointerEvent) => {
       if (event.pointerId === this.lookPointer) this.lookPointer = null;
     };
-    this.canvas.addEventListener('pointerup', release);
-    this.canvas.addEventListener('pointercancel', release);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
   }
 
   setPaused(paused: boolean): void {
