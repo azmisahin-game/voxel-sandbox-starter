@@ -24,17 +24,16 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] PWA launches from the home screen after install.
 - [ ] Previously loaded app launches offline (after a successful online load).
 
-## Direct multiplayer acceptance
+## Public quick-play acceptance
 
-- [ ] Solo play works even when no friend is connected.
-- [ ] Client makes no request to a multiplayer server, signaling service, STUN or TURN endpoint.
-- [ ] Two devices on the same Wi-Fi can exchange an invite link and answer code.
-- [ ] Guest cannot move or edit blocks until the host approves.
-- [ ] Four-player room cap is enforced.
-- [ ] Player movement and accepted block edits appear on the other connected devices.
-- [ ] Host can kick a guest, lock new joins and close the room.
-- [ ] Closing or refreshing the host tab ends the room cleanly.
-- [ ] No public chat, voice chat, public rooms or stranger matchmaking is present.
-- [ ] Two-client integration tests pass and the room is play-tested on iPad Safari and Windows.
+- [ ] Solo mode works when PeerJS Cloud is unavailable.
+- [ ] Entering quick play automatically claims or joins a public room without invite codes.
+- [ ] Two devices on separate home networks can join the same quick-play room.
+- [ ] A room caps at four players; a full room causes the client to try the next slot.
+- [ ] Player movement and block changes synchronize to all room clients.
+- [ ] Host can kick guests, lock new joins and close a room.
+- [ ] Closing the host tab disconnects the room without corrupting solo saves.
+- [ ] No chat, voice, direct messaging, personal profile, ads or analytics are present.
+- [ ] Test on physical iPad Safari and Windows Chrome/Edge.
 
 Do not mark iPad, offline or multiplayer device checks complete based solely on desktop CI.
