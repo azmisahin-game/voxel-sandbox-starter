@@ -673,7 +673,7 @@ const stopTouchMining=()=>{
 };
 touchBreak.addEventListener('pointerdown',event=>{
   event.preventDefault();
-  touchBreak.setPointerCapture(event.pointerId);
+  try { touchBreak.setPointerCapture(event.pointerId); } catch { /* Global pointerup fallback handles release. */ }
   breakBlock();
   stopTouchMining();
   mineRepeatTimer=window.setInterval(breakBlock,260);
@@ -754,7 +754,7 @@ function updateJoystick(event:PointerEvent):void {
   const max=rect.width*0.29;const length=Math.hypot(dx,dy);const scale=length>max?max/length:1;
   const x=dx*scale,y=dy*scale;knob.style.transform=`translate(${x}px,${y}px)`;player.setJoystick(x/max,-y/max);
 }
-joystick.addEventListener('pointerdown',event=>{event.preventDefault();joystickPointer=event.pointerId;joystick.setPointerCapture(event.pointerId);updateJoystick(event);});
+joystick.addEventListener('pointerdown',event=>{event.preventDefault();joystickPointer=event.pointerId;try { joystick.setPointerCapture(event.pointerId); } catch { /* Window pointer events keep the stick responsive. */ }updateJoystick(event);});
 joystick.addEventListener('pointermove',event=>{if(event.pointerId===joystickPointer)updateJoystick(event);});
 const releaseJoystick=(event:PointerEvent)=>{
   if(event.pointerId!==joystickPointer)return;
