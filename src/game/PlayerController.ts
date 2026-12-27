@@ -147,7 +147,7 @@ export class PlayerController {
     }
     const jumpRequested = this.jumpQueued;
     this.jumpQueued = false;
-    this.gliding = this.glideHeld
+    this.gliding = (this.glideHeld || this.keys.has(' '))
       && this.position.y > floor + 0.18
       && this.verticalVelocity < 5.3;
 
