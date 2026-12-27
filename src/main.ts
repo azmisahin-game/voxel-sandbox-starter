@@ -8,6 +8,7 @@ import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
 import { CharacterAvatar } from './game/CharacterAvatar';
 import { GameAudio } from './game/audio';
+import { ArtStudio, ART_PALETTE } from './game/artStudio';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
 import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, type RoomMessage, type RoomPlayer } from './game/multiplayer';
@@ -44,6 +45,12 @@ const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
 const copyInviteButton=$('#copy-invite') as HTMLButtonElement;
 const audioButton=$('#toggle-audio') as HTMLButtonElement;
+const artPanel=$('#art-studio-panel');
+const artCanvas=$('#art-canvas') as HTMLCanvasElement;
+const artPalette=$('#art-palette');
+const artWidth=$('#art-width') as HTMLInputElement;
+const artUndoButton=$('#art-undo') as HTMLButtonElement;
+const artClearButton=$('#art-clear') as HTMLButtonElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -114,6 +121,13 @@ let toastTimer=0;
 let installPrompt:BeforeInstallPromptEvent|null=null;
 interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
 const multiplayer=new MultiplayerClient();
+const artStudio=new ArtStudio(artCanvas,(stroke)=>{
+  if(multiplayer.isApproved) multiplayer.sendArtStroke(stroke);
+  else saveSoloArt();
+});
+artStudio.setAuthorId('solo-player');
+let selectedArtColor:string=ART_PALETTE[0];
+let artEraserActive=false;
 let lastMovementSent=0;
 let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
 type RemoteAvatar={
@@ -145,14 +159,16 @@ function showSaveStatus(text:string):void {
   window.setTimeout(()=>saveIndicator.classList.remove('visible'),1800);
 }
 function updateHotbar():void {
+  const keyLabels=['1','2','3','4','5','6','7','8','9','0','-','='];
   hotbar.innerHTML='';
   BLOCK_TYPES.forEach((block,index)=>{
+    const keyLabel=keyLabels[index]??String(index+1);
     const button=document.createElement('button');
     button.type='button';
     button.className=`hotbar-slot${selectedBlock===block.id?' selected':''}`;
-    button.setAttribute('aria-label',`${index+1}: ${block.name}`);
-    button.title=`${index+1} · ${block.name}`;
-    button.innerHTML=`<span class="block-swatch" style="--block-color:${block.cssColor}"></span><small>${index+1}</small>`;
+    button.setAttribute('aria-label',`${keyLabel}: ${block.name}`);
+    button.title=`${keyLabel} · ${block.name}`;
+    button.innerHTML=`<span class="block-swatch" style="--block-color:${block.cssColor}"></span><small>${keyLabel}</small>`;
     button.addEventListener('click',()=>selectBlock(block.id));
     hotbar.appendChild(button);
   });
@@ -257,6 +273,30 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
   friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
 }
 const SOLO_SHARD_PROGRESS_KEY='little-realms-solo-stars-v1';
+const SOLO_ART_KEY='little-realms-solo-art-v1';
+function saveSoloArt():void {
+  try {
+    localStorage.setItem(SOLO_ART_KEY,JSON.stringify(artStudio.getStrokes()));
+  } catch {
+    // Local drawings are optional; the game remains playable if storage is unavailable.
+  }
+}
+function loadSoloArt():void {
+  artStudio.setAuthorId('solo-player');
+  try {
+    const value:unknown=JSON.parse(localStorage.getItem(SOLO_ART_KEY)??'[]');
+    artStudio.loadStrokes(value);
+  } catch {
+    artStudio.loadStrokes([]);
+  }
+}
+function updateArtStudioControls():void {
+  artUndoButton.disabled=!artStudio.lastLocalStrokeId();
+  artClearButton.disabled=multiplayer.isApproved&&!multiplayer.isHost;
+  $('#art-studio-status').textContent=multiplayer.isApproved
+    ?'Bu tuval özel odadaki oyuncularla paylaşılıyor.'
+    :'Çizimlerin bu cihazda saklanır; çevrimiçi odaya girince ortak tuvale geçilir.';
+}
 function loadSoloShardProgress():void {
   try {
     const value:unknown=JSON.parse(localStorage.getItem(SOLO_SHARD_PROGRESS_KEY)??'[]');
@@ -276,6 +316,7 @@ function updateQuestProgress():void {
   questProgress.textContent=`${starShardHunt.collectedCount}/${starShardHunt.totalCount}`;
 }
 function speakToGuide():void {
+  if(!artPanel.hidden) return;
   guideDialogText.textContent=guideSpirit.nextDialogueLine();
   guideDialog.hidden=false;
   guideTalk.hidden=true;
@@ -283,7 +324,7 @@ function speakToGuide():void {
 guideTalk.addEventListener('click',speakToGuide);
 guideDialogClose.addEventListener('click',()=>{guideDialog.hidden=true;});
 window.addEventListener('keydown',event=>{
-  if(event.key.toLowerCase()==='f'&&!guideTalk.hidden&&guideDialog.hidden) {
+  if(artPanel.hidden&&event.key.toLowerCase()==='f'&&!guideTalk.hidden&&guideDialog.hidden) {
     event.preventDefault();
     speakToGuide();
   }
@@ -300,6 +341,9 @@ function collectStarShard(id:StarShardId):void {
 }
 function handleRoomMessage(event:RoomMessage):void {
   if(event.type==='room:host-ready') {
+    artStudio.setAuthorId(multiplayer.currentPlayerId);
+    artStudio.loadStrokes([]);
+    updateArtStudioControls();
     friendsStatus.textContent='Özel odan hazır. Arkadaşların yalnızca davet bağlantısıyla katılabilir.';
     if(typeof event.inviteUrl==='string') {
       friendsInviteLink.value=event.inviteUrl;
@@ -308,6 +352,9 @@ function handleRoomMessage(event:RoomMessage):void {
     }
     friendsPlayersArea.hidden=false;
   } else if(event.type==='room:approved') {
+    artStudio.setAuthorId(multiplayer.currentPlayerId);
+    if(Array.isArray(event.artStrokes)) artStudio.loadStrokes(event.artStrokes);
+    updateArtStudioControls();
     if(Array.isArray(event.collectedShards)) {
       for(const id of event.collectedShards) if(typeof id==='string') starShardHunt.applyCollected(id);
       updateQuestProgress();
@@ -334,7 +381,8 @@ function handleRoomMessage(event:RoomMessage):void {
   } else if(event.type==='players') {
     if(Array.isArray(event.players)) {
       updateFriendsPlayers(event.players as RoomPlayer[]);
-      friendsStatus.textContent=`${event.players.length}/4 oyuncu aynı odada. Başka oyuncular da eşleşmeye katılabilir.`;
+      updateArtStudioControls();
+      friendsStatus.textContent=`${event.players.length}/4 oyuncu aynı odada. Arkadaşların davet bağlantısıyla katılabilir.`;
     }
     if(typeof event.locked==='boolean') friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
   } else if(event.type==='world:chunk') {
@@ -357,6 +405,14 @@ function handleRoomMessage(event:RoomMessage):void {
       startGame();
       message('Ortak çevrimiçi dünyaya katıldın!');
     }
+  } else if(event.type==='art:stroke') {
+    if(artStudio.applyStroke(event.stroke)) updateArtStudioControls();
+  } else if(event.type==='art:undo'&&typeof event.id==='string') {
+    artStudio.removeStroke(event.id);
+    updateArtStudioControls();
+  } else if(event.type==='art:clear') {
+    artStudio.clear();
+    updateArtStudioControls();
   } else if(event.type==='shard:collected'&&typeof event.id==='string') {
     if(starShardHunt.applyCollected(event.id)) {
       audio.play('collect');
@@ -401,7 +457,7 @@ function startGame():void {
 }
 function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
-  multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;
+  multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;artPanel.hidden=true;player.setPaused(false);
   active=false; document.exitPointerLock?.();
   startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true; questHud.hidden=true; guideTalk.hidden=true; guideDialog.hidden=true;
 }
@@ -424,6 +480,7 @@ function placeBlock():void {
 }
 $('#start-creative').addEventListener('click',()=>{
   starShardHunt.reset();
+  artStudio.loadStrokes([]);
   updateQuestProgress();
   void audio.enable();
   startGame();
@@ -447,6 +504,7 @@ inviteJoinButton.addEventListener('click',()=>{
   updateQuestProgress();
   void audio.enable();
   startGame();
+  artStudio.loadStrokes([]);
   friendsStatus.textContent='Arkadaşının özel odasına bağlanılıyor…';
   void multiplayer.joinPrivateRoom(incomingInvite.peerId,incomingInvite.token,pickSafePlayerName())
     .then(()=>message('Arkadaşının özel dünyasına katıldın!'))
@@ -459,6 +517,7 @@ inviteJoinButton.addEventListener('click',()=>{
 $('#start-solo').addEventListener('click',()=>{
   starShardHunt.reset();
   loadSoloShardProgress();
+  loadSoloArt();
   updateQuestProgress();
   void audio.enable();
   startGame();
@@ -469,6 +528,75 @@ audioButton.addEventListener('click',()=>{
   if(!muted) void audio.enable();
   audioButton.textContent=muted?'Ses: kapalı':'Ses: açık';
 });
+$('#open-art-studio').addEventListener('click',()=>{
+  artPanel.hidden=false;
+  player.setPaused(true);
+  artStudio.refreshSize();
+  updateArtStudioControls();
+});
+$('#close-art-studio').addEventListener('click',()=>{
+  artPanel.hidden=true;
+  player.setPaused(false);
+});
+ART_PALETTE.forEach((color)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='art-color-button';
+  button.style.backgroundColor=color;
+  button.setAttribute('aria-label',`Çizim rengi ${color}`);
+  button.title=color;
+  button.addEventListener('click',()=>{
+    selectedArtColor=color;
+    artEraserActive=false;
+    artStudio.setColor(color);
+    refreshArtPalette();
+  });
+  artPalette.appendChild(button);
+});
+function refreshArtPalette():void {
+  artPalette.querySelectorAll<HTMLButtonElement>('.art-color-button').forEach((button)=>{
+    button.classList.toggle('selected',!artEraserActive&&button.title===selectedArtColor);
+  });
+  $('#art-eraser').classList.toggle('selected',artEraserActive);
+}
+$('#art-eraser').addEventListener('click',()=>{
+  artEraserActive=true;
+  artStudio.setEraser();
+  refreshArtPalette();
+});
+artWidth.addEventListener('input',()=>artStudio.setWidth(Number(artWidth.value)));
+artUndoButton.addEventListener('click',()=>{
+  const id=artStudio.lastLocalStrokeId();
+  if(!id) return;
+  if(multiplayer.isApproved) multiplayer.undoArtStroke(id);
+  else {
+    artStudio.removeStroke(id);
+    saveSoloArt();
+  }
+  updateArtStudioControls();
+});
+artClearButton.addEventListener('click',()=>{
+  if(multiplayer.isApproved) {
+    if(multiplayer.isHost) multiplayer.clearArtBoard();
+    else return;
+  } else {
+    artStudio.clear();
+    saveSoloArt();
+  }
+  updateArtStudioControls();
+});
+$('#art-export').addEventListener('click',()=>{
+  try {
+    const link=document.createElement('a');
+    link.href=artCanvas.toDataURL('image/png');
+    link.download='little-realms-artwork.png';
+    link.click();
+    message('Çizimin PNG olarak kaydedildi.');
+  } catch {
+    message('Çizim dışa aktarılamadı.');
+  }
+});
+refreshArtPalette();
 $('#how-to-play').addEventListener('click',()=>{helpPanel.hidden=false;});
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button=>{
   button.addEventListener('click',()=>{const panel=button.dataset.close;if(panel) $(`#${panel}`).hidden=true;});
@@ -570,8 +698,10 @@ renderer.domElement.addEventListener('mousedown',event=>{
   if(event.button===0&&document.pointerLockElement===renderer.domElement)breakBlock();
 });
 window.addEventListener('keydown',event=>{
-  const key=Number(event.key);
-  if(key>=1&&key<=BLOCK_TYPES.length)selectBlock(BLOCK_TYPES[key-1]!.id);
+  if(!artPanel.hidden) return;
+  const keyLabels=['1','2','3','4','5','6','7','8','9','0','-','='];
+  const blockIndex=keyLabels.indexOf(event.key);
+  if(blockIndex>=0&&blockIndex<BLOCK_TYPES.length)selectBlock(BLOCK_TYPES[blockIndex]!.id);
   if(event.key.toLowerCase()==='e')placeBlock();
   if(event.key.toLowerCase()==='q')breakBlock();
 });
