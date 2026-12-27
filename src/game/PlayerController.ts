@@ -48,9 +48,16 @@ export class PlayerController {
       if (key === ' ' && !event.repeat) this.jumpQueued = true;
     });
     window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
-    window.addEventListener('blur', () => {
+    const clearInput = () => {
       this.keys.clear();
       this.glideHeld = false;
+      this.lookPointer = null;
+      this.moveX = 0;
+      this.moveY = 0;
+    };
+    window.addEventListener('blur', clearInput);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearInput();
     });
     document.addEventListener('mousemove', event => {
       if (this.paused || document.pointerLockElement !== this.canvas) return;
@@ -73,11 +80,10 @@ export class PlayerController {
       try {
         this.canvas.setPointerCapture(event.pointerId);
       } catch {
-        // Some Android WebViews can cancel a pointer before capture is applied.
-        this.lookPointer = null;
+        // Window-level pointer tracking remains available on Android WebViews.
       }
     });
-    this.canvas.addEventListener('pointermove', event => {
+    window.addEventListener('pointermove', event => {
       if (event.pointerId !== this.lookPointer || event.pointerType === 'mouse') return;
       event.preventDefault();
       const dx = event.clientX - this.lastTouchX;
@@ -92,8 +98,8 @@ export class PlayerController {
     const release = (event: PointerEvent) => {
       if (event.pointerId === this.lookPointer) this.lookPointer = null;
     };
-    this.canvas.addEventListener('pointerup', release);
-    this.canvas.addEventListener('pointercancel', release);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     this.canvas.addEventListener('lostpointercapture', release);
   }
 
