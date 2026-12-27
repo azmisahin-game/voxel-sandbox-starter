@@ -276,6 +276,7 @@ export class MultiplayerClient {
       if (message.type === "room:closed" || message.type === "room:kicked") {
         this.approved = false;
         this.socket = null;
+        if (message.type === "room:closed" && this.host) clearStoredHostRoom();
       }
       this.onMessage?.(message);
     });
