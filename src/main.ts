@@ -3,7 +3,8 @@ import { BLOCK_TYPES, DEFAULT_BLOCK, type BlockType } from './game/blockTypes';
 import { BlockWorld } from './game/BlockWorld';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
-import { isWorldSnapshot, type WorldSnapshot } from './game/worldData';
+import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
+import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, readRoomInviteFromHash, type RoomMessage, type RoomPlayer } from './game/multiplayer';
 import './style.css';
 
 const $ = <T extends HTMLElement>(selector:string):T => {
@@ -20,6 +21,16 @@ const hotbar=$('#hotbar');
 const touchControls=$('#touch-controls');
 const desktopHint=$('#desktop-hint');
 const saveIndicator=$('#save-indicator');
+const friendsPanel=$('#friends-panel');
+const friendsStatus=$('#friends-status');
+const friendsCreate=$('#friends-create');
+const friendsInviteArea=$('#friends-invite-area');
+const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
+const friendsPlayersArea=$('#friends-players-area');
+const friendsPlayerList=$('#friends-player-list');
+const friendsLock=$('#friends-lock');
+const friendsCloseRoom=$('#friends-close-room');
+const joinInviteButton=$('#join-invite');
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -53,6 +64,11 @@ let lastSave=0;
 let toastTimer=0;
 let installPrompt:BeforeInstallPromptEvent|null=null;
 interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
+const multiplayer=new MultiplayerClient();
+const incomingInvite=readRoomInviteFromHash();
+let lastMovementSent=0;
+type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number};
+const remoteAvatars=new Map<string,RemoteAvatar>();
 
 function message(text:string):void {
   toast.textContent=text; toast.classList.add('visible');
@@ -81,6 +97,100 @@ function selectBlock(type:BlockType):void {
   const block=BLOCK_TYPES.find(item=>item.id===type);
   if(block) message(`${block.name} seçildi`);
 }
+function clearRemoteAvatars():void {
+  for(const avatar of remoteAvatars.values()) scene.remove(avatar.group);
+  remoteAvatars.clear();
+}
+function updateFriendsPlayers(players:RoomPlayer[]):void {
+  const visibleIds=new Set(players.filter(item=>item.status==='approved'&&item.id!==multiplayer.currentPlayerId).map(item=>item.id));
+  for(const [id,avatar] of remoteAvatars) {
+    if(!visibleIds.has(id)) {scene.remove(avatar.group);remoteAvatars.delete(id);}
+  }
+  for(const item of players) {
+    if(item.id===multiplayer.currentPlayerId||item.status!=='approved'||!item.position) continue;
+    let avatar=remoteAvatars.get(item.id);
+    if(!avatar) {
+      const group=new THREE.Group();
+      const colors=[0x56a7ce,0xeca85b,0x8cbd83,0xa58bd1];
+      const color=colors[remoteAvatars.size%colors.length]??0x56a7ce;
+      const body=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.95,0.34),new THREE.MeshStandardMaterial({color,roughness:0.8}));
+      body.position.y=-0.92;
+      const head=new THREE.Mesh(new THREE.SphereGeometry(0.23,12,10),new THREE.MeshStandardMaterial({color:0xf0c7a5,roughness:0.9}));
+      head.position.y=-0.25;
+      group.add(body,head);scene.add(group);
+      avatar={group,target:new THREE.Vector3(item.position.x,item.position.y,item.position.z),yaw:item.position.yaw};
+      remoteAvatars.set(item.id,avatar);
+    } else {
+      avatar.target.set(item.position.x,item.position.y,item.position.z);
+      avatar.yaw=item.position.yaw;
+    }
+  }
+
+  friendsPlayerList.textContent='';
+  for(const item of players) {
+    const row=document.createElement('li');
+    const description=document.createElement('span');
+    const state=item.status==='pending'?'Onay bekliyor':item.status==='approved'?'Dünyada':item.status==='disconnected'?'Bağlantısı kesildi':'Çıkarıldı';
+    description.textContent=item.name+(item.role==='host'?' · Oda sahibi':'')+' — '+state;
+    row.appendChild(description);
+    if(multiplayer.isHost&&item.role==='guest'&&item.status==='pending') {
+      const approve=document.createElement('button');
+      approve.type='button';approve.textContent='Onayla';
+      approve.addEventListener('click',()=>multiplayer.approve(item.id));
+      row.appendChild(approve);
+    } else if(multiplayer.isHost&&item.role==='guest'&&(item.status==='approved'||item.status==='disconnected')) {
+      const kick=document.createElement('button');
+      kick.type='button';kick.textContent='Çıkar';
+      kick.addEventListener('click',()=>multiplayer.kick(item.id));
+      row.appendChild(kick);
+    }
+    friendsPlayerList.appendChild(row);
+  }
+  friendsPlayersArea.hidden=false;
+  friendsLock.hidden=!multiplayer.isHost;
+  friendsCloseRoom.hidden=!multiplayer.isHost;
+  friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
+}
+function handleRoomMessage(event:RoomMessage):void {
+  if(event.type==='room:waiting') {
+    friendsStatus.textContent='Davetin oda sahibine ulaştı. Onay verildiğinde dünyaya gireceksin.';
+    friendsPanel.hidden=false;
+    friendsPlayersArea.hidden=true;
+  } else if(event.type==='room:approved') {
+    if(!multiplayer.isHost&&Array.isArray(event.blocks)&&typeof event.seed==='number') {
+      const blocks=event.blocks as BlockRecord[];
+      world.load(blocks,event.seed);
+      player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
+      friendsPanel.hidden=true;
+      startGame();
+      message('Oda sahibi seni onayladı. Birlikte inşa edebilirsiniz!');
+    } else {
+      friendsStatus.textContent='Özel odan hazır. Davet bağlantısını arkadaşlarına gönder.';
+      friendsPlayersArea.hidden=false;
+    }
+  } else if(event.type==='players') {
+    if(Array.isArray(event.players)) updateFriendsPlayers(event.players as RoomPlayer[]);
+    if(typeof event.locked==='boolean') friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
+  } else if(event.type==='block:edit') {
+    const block=event.block as BlockRecord|undefined;
+    if(block&&Number.isInteger(block.x)&&Number.isInteger(block.y)&&Number.isInteger(block.z)) {
+      world.applyRemoteBlockEdit(event.action==='remove'?'remove':'place',block);
+    }
+  } else if(event.type==='room:locked') {
+    friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
+    friendsStatus.textContent=event.locked?'Oda kilitlendi. Yeni davetler kabul edilmiyor.':'Oda yeniden davetlere açık.';
+  } else if(event.type==='room:kicked') {
+    multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi seni odadan çıkardı.';friendsPanel.hidden=false;
+  } else if(event.type==='room:closed') {
+    multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi dünyayı kapattı.';friendsCreate.hidden=false;friendsInviteArea.hidden=true;
+  } else if(event.type==='connection:closed'||event.type==='connection:error') {
+    friendsStatus.textContent='Oda bağlantısı kesildi. Tekrar bağlanmak için davet bağlantısını aç.';
+  } else if(event.type==='error'&&typeof event.message==='string') {
+    friendsStatus.textContent=event.message;
+  }
+}
+multiplayer.onMessage=handleRoomMessage;
+
 function snapshot():WorldSnapshot {
   return {schemaVersion:1,name:'Benim Dünyam',seed:1337,savedAt:new Date().toISOString(),blocks:world.serialize(),player:player.snapshot()};
 }
@@ -91,21 +201,28 @@ async function saveCurrentWorld(quiet=false):Promise<void> {
   } catch { message('Kayıt yapılamadı. Cihazında boş alan olduğundan emin ol.'); }
 }
 function startGame():void {
-  active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;
+  active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
   touchControls.hidden=!touch; desktopHint.hidden=touch; updateHotbar();
   message(touch?'Sola dokunup hareket et, ekranda sürükleyerek bak.':'WASD ile yürü, fare ile etrafa bak.');
 }
 function returnToMenu():void {
+  if(multiplayer.isHost) multiplayer.closeRoom();
+  multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;
   active=false; document.exitPointerLock?.();
   startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true;
 }
 function breakBlock():void {
-  const broken=world.breakTarget(camera);
-  if(broken) message(`${BLOCK_TYPES.find(block=>block.id===broken)?.name??'Blok'} kırıldı`);
+  const broken=world.breakTargetRecord(camera);
+  if(broken) {
+    multiplayer.editBlock('remove',broken);
+    message(`${BLOCK_TYPES.find(block=>block.id===broken.type)?.name??'Blok'} kırıldı`);
+  }
 }
 function placeBlock():void {
-  if(world.placeTarget(camera,selectedBlock)) {
+  const placed=world.placeTargetRecord(camera,selectedBlock);
+  if(placed) {
+    multiplayer.editBlock('place',placed);
     const item=BLOCK_TYPES.find(block=>block.id===selectedBlock);
     if(item) showSaveStatus(`${item.name} yerleştirildi`);
   }
@@ -135,6 +252,56 @@ $('#import-file').addEventListener('change',async event=>{
 $('#touch-break').addEventListener('click',breakBlock);
 $('#touch-place').addEventListener('click',placeBlock);
 $('#touch-jump').addEventListener('pointerdown',event=>{event.preventDefault();player.requestJump();});
+
+$('#friends-room').addEventListener('click',()=>{
+  friendsPanel.hidden=false;
+  if(!isMultiplayerConfigured()) {
+    friendsStatus.textContent='Ücretsiz oda sunucusu henüz yayınlanmadı. Kurulum adımları tamamlandığında bu düğme çalışacak.';
+    friendsCreate.disabled=true;
+  } else if(multiplayer.isConnected) {
+    friendsStatus.textContent='Özel odan açık. Arkadaşların bağlantıyla katılabilir; önce sen onaylamalısın.';
+    friendsCreate.hidden=true;
+    friendsPlayersArea.hidden=false;
+  }
+});
+friendsCreate.addEventListener('click',async()=>{
+  if(!isMultiplayerConfigured()) return;
+  friendsCreate.disabled=true;friendsStatus.textContent='Özel oda hazırlanıyor…';
+  try {
+    const inviteUrl=await multiplayer.createRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName());
+    friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;friendsCreate.hidden=true;
+    friendsPlayersArea.hidden=false;friendsStatus.textContent='Odan hazır. Bağlantıyı en fazla üç arkadaşına gönder. Katılanları burada onaylayabilirsin.';
+  } catch(error) {
+    friendsStatus.textContent=error instanceof Error?error.message:'Oda oluşturulamadı.';
+    friendsCreate.disabled=false;
+  }
+});
+$('#friends-copy-link').addEventListener('click',()=>{
+  if(!friendsInviteLink.value) return;
+  void navigator.clipboard.writeText(friendsInviteLink.value)
+    .then(()=>message('Davet bağlantısı kopyalandı.'))
+    .catch(()=>{friendsInviteLink.focus();friendsInviteLink.select();message('Bağlantıyı seçip kopyalayabilirsin.');});
+});
+friendsLock.addEventListener('click',()=>multiplayer.setLocked(!multiplayer.isLocked));
+friendsCloseRoom.addEventListener('click',()=>{
+  multiplayer.closeRoom();multiplayer.disconnect();clearRemoteAvatars();
+  friendsPanel.hidden=true;friendsCreate.hidden=false;friendsCreate.disabled=false;
+  friendsInviteArea.hidden=true;friendsPlayersArea.hidden=true;message('Özel oda kapatıldı.');
+});
+if(incomingInvite) {
+  joinInviteButton.hidden=false;
+  joinInviteButton.addEventListener('click',async()=>{
+    joinInviteButton.disabled=true;friendsPanel.hidden=false;friendsCreate.hidden=true;
+    friendsStatus.textContent='Davet kontrol ediliyor…';
+    try {
+      await multiplayer.joinRoom(incomingInvite,pickSafePlayerName());
+      friendsStatus.textContent='Oda sahibinin onayı bekleniyor.';
+    } catch(error) {
+      friendsStatus.textContent=error instanceof Error?error.message:'Odaya katılınamadı.';
+      joinInviteButton.disabled=false;friendsCreate.hidden=true;
+    }
+  });
+}
 
 const joystick=$('#joystick');
 const knob=$('#joystick-knob');
@@ -178,7 +345,14 @@ renderer.setAnimationLoop(now=>{
   const dt=(now-previousTime)/1000;previousTime=now;
   if(active) {
     player.update(dt);
+    if(multiplayer.isApproved&&now-lastMovementSent>500) {
+      multiplayer.sendMove(player.snapshot());lastMovementSent=now;
+    }
     if(now-lastSave>30_000){lastSave=now;void saveCurrentWorld(true);}
+  }
+  for(const avatar of remoteAvatars.values()) {
+    avatar.group.position.lerp(avatar.target,Math.min(dt*8,1));
+    avatar.group.rotation.y=avatar.yaw;
   }
   renderer.render(scene,camera);
 });
