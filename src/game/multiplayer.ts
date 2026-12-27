@@ -1,5 +1,7 @@
 import { Peer, type DataConnection } from "peerjs";
 import { isBlockType } from "./blockTypes";
+import { STAR_SHARD_SPOTS } from "./starShards";
+import { terrainHeight } from "./terrain";
 
 export const SAFE_PLAYER_NAMES = [
   "Papatya",
@@ -143,6 +145,7 @@ export class MultiplayerClient {
   private playerName = "";
   private roomSeed = 1337;
   private blocks: BlockRecord[] = [];
+  private collectedShards = new Set<string>();
   private roomSlot = 0;
   onMessage: ((message: RoomMessage) => void) | null = null;
 
@@ -381,6 +384,11 @@ export class MultiplayerClient {
     const player = this.players.get(session.playerId);
     if (!player || player.status !== "approved") return;
 
+    if (message.type === "shard:collect") {
+      if (typeof message.id === "string") this.acceptShard(message.id, player.position);
+      return;
+    }
+
     if (message.type === "player:move") {
       if (!safePosition(message.position)) return;
       const now = Date.now();
@@ -446,6 +454,7 @@ export class MultiplayerClient {
       seed: this.roomSeed,
       totalChunks,
       roomSlot: this.roomSlot + 1,
+      collectedShards: [...this.collectedShards],
     });
     for (let index = 0; index < totalChunks; index += 1) {
       sendChannel(connection, {
@@ -482,6 +491,27 @@ export class MultiplayerClient {
       this.publishPlayers();
     } else if (this.guestConnection) {
       sendChannel(this.guestConnection, { type: "player:move", position });
+    }
+  }
+
+  collectShard(id: string): void {
+    if (!STAR_SHARD_SPOTS.some((spot) => spot.id === id) || this.collectedShards.has(id)) return;
+    if (this.host) {
+      this.acceptShard(id, this.players.get(this.playerId)?.position ?? null);
+    } else if (this.isApproved && this.guestConnection) {
+      sendChannel(this.guestConnection, { type: "shard:collect", id });
+    }
+  }
+
+  private acceptShard(id: string, position: PlayerPosition | null): void {
+    const spot = STAR_SHARD_SPOTS.find((item) => item.id === id);
+    if (!spot || !position || this.collectedShards.has(id)) return;
+    const shardY = terrainHeight(spot.x, spot.z, this.roomSeed) + 1.45;
+    if (Math.hypot(position.x - spot.x, position.y - shardY, position.z - spot.z) > 3.25) return;
+    this.collectedShards.add(id);
+    this.onMessage?.({ type: "shard:collected", id });
+    for (const session of this.hostConnections.values()) {
+      if (session.connection.open) sendChannel(session.connection, { type: "shard:collected", id });
     }
   }
 
@@ -559,6 +589,7 @@ export class MultiplayerClient {
     this.playerName = "";
     this.roomSeed = 1337;
     this.blocks = [];
+    this.collectedShards.clear();
     this.roomSlot = 0;
   }
 }
