@@ -436,7 +436,22 @@ $('#import-file').addEventListener('change',async event=>{
 });
 $('#touch-break').addEventListener('click',breakBlock);
 $('#touch-place').addEventListener('click',placeBlock);
-$('#touch-jump').addEventListener('pointerdown',event=>{event.preventDefault();player.requestJump();});
+const touchJump=$('#touch-jump') as HTMLButtonElement;
+let glidePointer:number|null=null;
+touchJump.addEventListener('pointerdown',event=>{
+  event.preventDefault();
+  glidePointer=event.pointerId;
+  touchJump.setPointerCapture(event.pointerId);
+  player.requestJump();
+  player.setGlideHeld(true);
+});
+const releaseGlide=(event:PointerEvent)=>{
+  if(event.pointerId!==glidePointer) return;
+  glidePointer=null;
+  player.setGlideHeld(false);
+};
+touchJump.addEventListener('pointerup',releaseGlide);
+touchJump.addEventListener('pointercancel',releaseGlide);
 
 $('#friends-room').addEventListener('click',()=>{
   friendsPanel.hidden=false;
