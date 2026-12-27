@@ -6,6 +6,7 @@ export class GameAudio {
   private glideGain: GainNode | null = null;
   private muted = false;
   private ambientStarted = false;
+  private gliding = false;
 
   async enable(): Promise<void> {
     if (typeof window === "undefined" || !("AudioContext" in window)) return;
@@ -55,6 +56,8 @@ export class GameAudio {
   }
 
   setGliding(gliding: boolean): void {
+    if (this.gliding === gliding) return;
+    this.gliding = gliding;
     if (!this.context || !this.glideGain || this.muted) return;
     this.glideGain.gain.setTargetAtTime(gliding ? 0.035 : 0.0001, this.context.currentTime, 0.16);
   }
