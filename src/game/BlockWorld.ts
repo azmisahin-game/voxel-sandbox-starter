@@ -18,12 +18,13 @@ export class BlockWorld {
   constructor(private readonly scene:THREE.Scene) {
     for (const type of BLOCK_TYPES) this.materials.set(type.id,new THREE.MeshStandardMaterial({
       color:type.color,
-      roughness:type.id==='leaves'?0.92:type.id==='crystal'?0.24:0.86,
-      metalness:type.id==='crystal'?0.18:0,
-      transparent:type.id==='leaves',
-      opacity:type.id==='leaves'?0.94:1,
-      emissive:type.id==='crystal'?0x1a7788:0x000000,
-      emissiveIntensity:type.id==='crystal'?0.72:0,
+      roughness:type.id==='leaves'?0.92:type.id==='crystal'?0.24:type.id==='glass'?0.16:type.id==='glowstone'?0.38:0.86,
+      metalness:type.id==='crystal'?0.18:type.id==='glass'?0.08:0,
+      transparent:type.id==='leaves'||type.id==='glass',
+      opacity:type.id==='leaves'?0.94:type.id==='glass'?0.38:1,
+      depthWrite:type.id!=='glass',
+      emissive:type.id==='crystal'?0x1a7788:type.id==='glowstone'?0x9a641d:0x000000,
+      emissiveIntensity:type.id==='crystal'?0.72:type.id==='glowstone'?0.85:0,
     }));
     this.water = new THREE.Mesh(
       new THREE.PlaneGeometry(120,120),
