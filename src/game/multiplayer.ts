@@ -188,7 +188,7 @@ export class MultiplayerClient {
     }
 
     return new Promise((resolve, reject) => {
-      const roomId = ROOM_IDS[slot];
+      const roomId = ROOM_IDS[slot]!;
       const candidate = new Peer(roomId, PEER_OPTIONS);
       this.peer = candidate;
       let settled = false;
@@ -237,7 +237,7 @@ export class MultiplayerClient {
 
   private joinExistingRoom(slot: number): Promise<void> {
     return new Promise((resolve, reject) => {
-      const peer = new Peer(undefined, PEER_OPTIONS);
+      const peer = new Peer(`lr-player-${randomId()}`, PEER_OPTIONS);
       this.peer = peer;
       let advancing = false;
       let settled = false;
