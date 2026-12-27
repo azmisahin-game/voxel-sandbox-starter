@@ -525,12 +525,22 @@ export class MultiplayerClient {
     const session = [...this.hostSessions.values()].find((item) => item.playerId === playerId);
     if (!session || session.channel.readyState !== "open") return;
     player.status = "approved";
+    const chunkSize = 180;
+    const totalChunks = Math.max(1, Math.ceil(this.blocks.length / chunkSize));
     sendChannel(session.channel, {
       type: "room:approved",
       playerId,
       seed: this.roomSeed,
-      blocks: this.blocks,
+      totalChunks,
     });
+    for (let index = 0; index < totalChunks; index += 1) {
+      sendChannel(session.channel, {
+        type: "world:chunk",
+        index,
+        totalChunks,
+        blocks: this.blocks.slice(index * chunkSize, (index + 1) * chunkSize),
+      });
+    }
     this.publishPlayers();
   }
 
