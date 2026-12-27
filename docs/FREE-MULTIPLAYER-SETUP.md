@@ -66,8 +66,10 @@ The room owner can lock future joins, remove a guest, or close the room. There i
 - Invitation tokens expire after 24 hours and each link can be used up to three times. The room ID alone does not grant access.
 - A guest cannot move or edit blocks until the owner approves them.
 - The room's block world is stored in its Durable Object. Solo saves remain local to each device.
-- This first pass does not yet include Survival co-op, inventory/crafting synchronization, automatic reconnect, chat, or named player accounts.
+- The host can resume the same room on the same browser/device after reopening the game. The host key is kept in that browser's local storage; do not clear site data on the host device while the room is in use.
+- The host can manually resume the room on the same device; automatic guest reconnect, Survival co-op, inventory/crafting synchronization, chat and named player accounts are not included yet.
 - The server code and client UI have not yet been deployed to a Cloudflare account or tested with two physical devices. The owner must perform the one-time Free-plan deployment above.
+- Rooms expire after 30 days without activity. When the owner closes a room, its data is deleted after a 24-hour grace period.
 - If Cloudflare's free limits are exceeded, the room may stop accepting or processing messages until the limits reset. Do not upgrade to a paid plan to work around this without first deciding that a cost is acceptable.
 
 ## 5. Manual smoke test
