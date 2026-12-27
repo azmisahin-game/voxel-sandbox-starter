@@ -15,7 +15,8 @@ Little Realms combines block building, third-person exploration, character movem
 - [x] Block mining, placement, local world save/load and JSON backup import/export
 - [x] Third-person follow camera with mouse/touch orbit controls
 - [x] Original articulated character with walk/idle movement and a forward-steered wind-cape glide
-- [x] Four distinct character palettes assigned uniquely within each room
+- [x] Eight selectable outfit palettes and three hairstyle variants, saved locally
+- [x] Room host assigns distinct outfit palettes when multiple players choose the same one
 - [x] Synthesized ambient wind, jump/build/collect sounds and a mute control
 - [x] Invitation-only four-player rooms with shareable secret-link tokens
 - [x] Shared player movement, blocks, star-shard discoveries and room state
