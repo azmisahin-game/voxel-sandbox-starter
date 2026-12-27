@@ -24,20 +24,20 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] PWA launches from the home screen after install.
 - [ ] Previously loaded app launches offline (after a successful online load).
 
-## Multiplayer acceptance (before public deployment)
+## Multiplayer acceptance (before enabling online play)
 
 - [ ] Solo play still works when the multiplayer server is unavailable.
 - [ ] A private room is absent from public room listings.
 - [ ] A room ID without an unexpired invite token is rejected.
-- [ ] Expired, revoked and over-used invitations are rejected.
+- [ ] Expired and over-used invitations are rejected; locking or closing a room stops new joins.
 - [ ] Guest is read-only until the host approves them.
 - [ ] Four-player room cap is enforced by the server.
-- [ ] Server validates movement, action distance, map bounds and block edits.
+- [ ] Server validates movement bounds/speed, block types/coordinates, map bounds and edit rate.
 - [ ] Player movement and accepted block edits synchronize to all room clients.
 - [ ] Message-rate and payload-size limits are enforced.
 - [ ] Host can kick, lock and close the room.
-- [ ] Reconnect restores only the correct player's session.
-- [ ] World state survives room/server restart according to the persistence policy.
+- [ ] Reconnect/rejoin restores only the correct player's session (not implemented yet).
+- [ ] World state survives a Durable Object restart and expires according to the retention policy.
 - [ ] No public chat, voice chat or stranger matchmaking is present.
 - [ ] Two-client integration tests pass and the room is play-tested on iPad Safari and Windows.
 
