@@ -31,9 +31,9 @@ Read these first:
 - Do not claim iPad, offline or PWA installation was verified without testing the real platform.
 - Never deploy a billable multiplayer host or enable a paid service without explicit owner approval.
 - Do not expose server secrets in the Vite client bundle.
-- Do not add multiplayer until the room authentication, invite-token lifecycle, host approval, server-side action validation, rate limits, persistence and abuse controls in `docs/MULTIPLAYER-DESIGN.md` are implemented and tested.
-- A private room ID is not an authorization secret. Validate an expiring/revocable invite token and require host approval.
-- The server owns shared multiplayer state; never trust clients to submit authoritative positions, inventory or world snapshots.
+- Preserve the invitation, one-time ticket, host approval, room capacity, block validation, rate limits and room-data retention controls in `docs/MULTIPLAYER-DESIGN.md` when extending multiplayer.
+- A private room ID is not an authorization secret. Validate the expiring, limited-use invite token and require host approval.
+- Validate all client movement and block actions on the room service. Movement is currently only bounded/rate-checked, not full authoritative physics; do not claim otherwise. Inventory/crafting authority is not implemented.
 
 ## Definition of done
 
@@ -50,7 +50,7 @@ For every meaningful change:
 
 1. Complete the core world: chunk streaming, collision, robust block targeting, inventory/hotbar, named save slots.
 2. Complete a reliable single-player Creative loop.
-3. Implement a separate Colyseus server with private friend rooms according to `docs/MULTIPLAYER-DESIGN.md`.
-4. Ship shared Creative building: 4-player cap, expiring invitations, host approval, movement and block synchronization, reconnect and server persistence.
-5. Add Survival, crafting, animals, NPCs, day/night and weather as separate tested milestones.
-6. Verify deploy URL and behavior on a real iPad and Windows browser.
+3. Deploy the Cloudflare Worker on the Free plan and connect its URL to the GitHub Pages build.
+4. Run two-client room, invite/approval, movement and shared-block tests on Windows and iPad.
+5. Add reconnect, stronger server-side movement/physics validation and automated room security tests.
+6. Add Survival, crafting, animals, NPCs, day/night and weather as separate tested milestones.
