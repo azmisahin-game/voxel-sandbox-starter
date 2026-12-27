@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#83c7f1" />
+  <meta name="description" content="Little Realms — kendi küçük dünyanı kur, keşfet ve hayal et." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Little Realms" />
+  <link rel="icon" type="image/svg+xml" href="%BASE_URL%icons/icon.svg" />
+  <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+  <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+  <title>Little Realms — Kendi Dünyanı Kur</title>
+</head>
+<body>
+  <main id="app" aria-label="Little Realms oyun alanı">
+    <div id="game-stage" aria-label="3 boyutlu oyun dünyası"></div>
+    <section id="start-screen" class="screen-card" aria-labelledby="game-title">
+      <div class="brand-mark" aria-hidden="true">✦</div>
+      <p class="eyebrow">KENDİ KÜÇÜK DÜNYAN</p>
+      <h1 id="game-title">Little <span>Realms</span></h1>
+      <p class="intro">Hayal et, keşfet ve kendi dünyanı blok blok inşa et.</p>
+      <div class="feature-row"><span>🌿 Keşfet</span><span>🧱 İnşa et</span><span>✨ Hayal et</span></div>
+      <button id="start-creative" class="primary-button" type="button">Dünyama gir</button>
+      <p class="small-note">Bu başlangıç sürümü Creative önizlemesidir. Kayıtlar bu cihazda saklanır.</p>
+      <div class="start-footer">
+        <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
+        <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
+      </div>
+    </section>
+    <section id="help-panel" class="floating-panel" hidden aria-labelledby="help-title">
+      <button class="panel-close" data-close="help-panel" aria-label="Kapat" type="button">×</button>
+      <h2 id="help-title">Nasıl oynanır?</h2>
+      <div class="help-grid">
+        <p><b>Bilgisayar</b><br>WASD: yürü · Fare: bak · Space: zıpla</p>
+        <p><b>iPad</b><br>Sol joystick: yürü · Ekranı sürükle: bak</p>
+        <p><b>Blok kır</b><br>Sol tık veya Kır butonu</p>
+        <p><b>Blok koy</b><br>Sağ tık veya Koy butonu</p>
+        <p><b>Blok seç</b><br>1–5 tuşları veya alttaki çubuk</p>
+        <p><b>Kaydet</b><br>Üst menüdeki Kaydet düğmesi</p>
+      </div>
+    </section>
+    <header id="game-hud" class="hud" hidden>
+      <div class="hud-brand"><span class="mini-mark">✦</span><span>Little Realms</span></div>
+      <div class="hud-actions">
+        <button id="save-world" class="hud-button" type="button">Kaydet</button>
+        <button id="export-world" class="hud-button icon-button" type="button" aria-label="Dünyayı dışa aktar">⇩</button>
+        <button id="import-world" class="hud-button icon-button" type="button" aria-label="Dünya yedeği içe aktar">⇧</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
+        <button id="back-to-menu" class="hud-button" type="button">Menü</button>
+      </div>
+    </header>
+    <div id="crosshair" aria-hidden="true"><span></span><i></i></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="hotbar" class="hotbar" hidden aria-label="Blok seçimi"></div>
+    <div id="touch-controls" hidden>
+      <div id="joystick" class="joystick" aria-label="Hareket joystick'i">
+        <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div><span>HAREKET</span>
+      </div>
+      <div class="touch-actions">
+        <button id="touch-jump" class="touch-action jump-action" type="button">↟<small>Zıpla</small></button>
+        <button id="touch-break" class="touch-action" type="button">⛏<small>Kır</small></button>
+        <button id="touch-place" class="touch-action place-action" type="button">▣<small>Koy</small></button>
+      </div>
+    </div>
+    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare bakış · Sol tık kır · Sağ tık koy · ESC imleci bırak</div>
+    <div id="save-indicator" class="save-indicator" aria-live="polite"></div>
+  </main>
+  <script type="module" src="%BASE_URL%src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "id": "/voxel-sandbox-starter/",
+  "name": "Little Realms — Kendi Dünyanı Kur",
+  "short_name": "Little Realms",
+  "description": "Keşfet, inşa et ve kendi küçük dünyanı kur.",
+  "lang": "tr",
+  "start_url": "/voxel-sandbox-starter/",
+  "scope": "/voxel-sandbox-starter/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "landscape",
+  "background_color": "#b9e2f8",
+  "theme_color": "#83c7f1",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
