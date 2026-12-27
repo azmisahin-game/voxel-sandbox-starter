@@ -24,6 +24,7 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] First horizontal collision layer for trees and placed blocks
 - [x] Hold-to-glide movement after jumping on desktop and touch
 - [x] Five collectible star shards across the biomes
+- [x] Pırıltı guide spirit with dialogue about exploration and gliding
 - [x] Shared multiplayer shard discoveries and local solo quest progress
 - [ ] Chunk streaming beyond the starter island
 - [ ] Full capsule collision, terrain step handling and reliable block targeting around player-built structures
@@ -49,11 +50,10 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 ## v0.4.0 — exploration and character identity
 
 - [x] Five collectible star fragments with a shared/local discovery counter
-- [ ] Short guided quests and a friendly guide NPC
-- [ ] Friendly guide NPC with a small story
+- [ ] More guide dialogue and short side quests
 - [ ] Player outfit/color customization
 - [ ] More animals and simple interactions
-- [ ] Gliding or another gentle traversal ability
+- [x] Hold-to-glide movement after jumping
 - [ ] Soundtrack, ambient sounds and independent volume controls
 
 ## v0.5.0 — Survival and crafting
