@@ -5,8 +5,16 @@ export class PlayerController {
   private moveX=0; private moveY=0; private yaw=0.4; private pitch=-0.18;
   private verticalVelocity=0; private jumpQueued=false; private lookPointer:number|null=null;
   private lastTouchX=0; private lastTouchY=0;
-  constructor(private readonly camera:THREE.PerspectiveCamera,private readonly canvas:HTMLCanvasElement,private readonly surfaceHeight:(x:number,z:number)=>number) {
-    this.camera.position.set(0,this.surfaceHeight(0,0)+2.1,0); this.camera.rotation.order='YXZ'; this.bindEvents(); this.applyRotation();
+  constructor(
+    private readonly camera:THREE.PerspectiveCamera,
+    private readonly canvas:HTMLCanvasElement,
+    private readonly surfaceHeight:(x:number,z:number)=>number,
+    private readonly isBlocked:(x:number,z:number,feetY:number)=>boolean=()=>false,
+  ) {
+    this.camera.position.set(0,this.surfaceHeight(0,0)+2.15,0);
+    this.camera.rotation.order='YXZ';
+    this.bindEvents();
+    this.applyRotation();
   }
   private bindEvents():void {
     window.addEventListener('keydown',event=>{
@@ -43,11 +51,26 @@ export class PlayerController {
     const length=Math.hypot(forward,side),speed=this.keys.has('shift')?7:4.2;
     if(length>0.01) {
       const f=forward/Math.max(1,length),s=side/Math.max(1,length),sin=Math.sin(this.yaw),cos=Math.cos(this.yaw);
-      this.camera.position.x+=(-sin*f+cos*s)*speed*dt; this.camera.position.z+=(-cos*f-sin*s)*speed*dt;
+      const dx=(-sin*f+cos*s)*speed*dt;
+      const dz=(-cos*f-sin*s)*speed*dt;
+      const oldGround=this.surfaceHeight(this.camera.position.x,this.camera.position.z);
+      const maxStep=this.jumpQueued?2.1:1.1;
+
+      const nextX=THREE.MathUtils.clamp(this.camera.position.x+dx,-WORLD_RADIUS+1,WORLD_RADIUS-1);
+      const xGround=this.surfaceHeight(nextX,this.camera.position.z);
+      if(Math.abs(xGround-oldGround)<=maxStep&&!this.isBlocked(nextX,this.camera.position.z,xGround+0.5)) {
+        this.camera.position.x=nextX;
+      }
+
+      const nextZ=THREE.MathUtils.clamp(this.camera.position.z+dz,-WORLD_RADIUS+1,WORLD_RADIUS-1);
+      const zGround=this.surfaceHeight(this.camera.position.x,nextZ);
+      if(Math.abs(zGround-oldGround)<=maxStep&&!this.isBlocked(this.camera.position.x,nextZ,zGround+0.5)) {
+        this.camera.position.z=nextZ;
+      }
     }
     this.camera.position.x=THREE.MathUtils.clamp(this.camera.position.x,-WORLD_RADIUS+1,WORLD_RADIUS-1);
     this.camera.position.z=THREE.MathUtils.clamp(this.camera.position.z,-WORLD_RADIUS+1,WORLD_RADIUS-1);
-    const floor=this.surfaceHeight(this.camera.position.x,this.camera.position.z)+1.65;
+    const floor=this.surfaceHeight(this.camera.position.x,this.camera.position.z)+2.15;
     if(this.jumpQueued&&this.camera.position.y<=floor+0.04)this.verticalVelocity=5.2;
     this.jumpQueued=false; this.verticalVelocity-=15*dt; this.camera.position.y+=this.verticalVelocity*dt;
     if(this.camera.position.y<floor){this.camera.position.y=floor;this.verticalVelocity=0;}
