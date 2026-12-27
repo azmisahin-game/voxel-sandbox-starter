@@ -241,10 +241,12 @@ export class MultiplayerClient {
       this.peer = peer;
       let advancing = false;
       let settled = false;
+      let connectionTimeout = 0;
 
       const advance = (reason?: Error) => {
         if (advancing || settled) return;
         advancing = true;
+        window.clearTimeout(connectionTimeout);
         this.guestConnection?.close();
         this.guestConnection = null;
         peer.destroy();
@@ -261,6 +263,10 @@ export class MultiplayerClient {
           metadata: { app: APP_ID, version: 1 },
         });
         this.guestConnection = connection;
+        connectionTimeout = window.setTimeout(
+          () => advance(new Error("Oda yanıt vermedi.")),
+          12_000,
+        );
 
         connection.on("open", () => {
           sendChannel(connection, {
@@ -274,8 +280,8 @@ export class MultiplayerClient {
         connection.on("data", (raw: unknown) => {
           const message = parseMessage(raw);
           if (!message) return;
-          if (message.type === "room:full") {
-            advance(new Error("Oda dolu."));
+          if (message.type === "room:full" || message.type === "error") {
+            advance(new Error("Bu oda yeni oyuncu kabul etmiyor."));
             return;
           }
           if (message.type === "room:approved") {
@@ -283,6 +289,7 @@ export class MultiplayerClient {
             this.host = false;
             this.approved = true;
             settled = true;
+            window.clearTimeout(connectionTimeout);
             this.roomSlot = slot;
           }
           this.onMessage?.(message);
@@ -293,7 +300,9 @@ export class MultiplayerClient {
         });
 
         connection.on("close", () => {
-          if (this.approved && !this.host) {
+          if (!settled) {
+            advance(new Error("Oda bağlantısı kurulamadı."));
+          } else if (this.approved && !this.host) {
             this.approved = false;
             this.onMessage?.({ type: "connection:closed" });
           }
