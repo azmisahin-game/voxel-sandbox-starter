@@ -6,25 +6,25 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 
 - [x] Vite + TypeScript + Three.js project skeleton
 - [x] Keyboard/touch movement and camera look foundation
-- [x] Basic block mining and placement
-- [x] Local save/load and JSON export/import
+- [x] Block mining, placement and local save/load
+- [x] JSON world backup import/export
 - [x] PWA shell, CI, Pages deployment and unit-test foundation
 - [ ] Test on a real iPad and Windows browser
 
 ## v0.2.0 — richer Creative world
 
-- [x] Expanded 39×39 generated island with three biomes
-- [x] Eight block materials, landmarks, water, clouds and day/night cycle
-- [x] Procedural bunnies and butterflies
+- [x] Expanded 39×39 generated island with meadow, sun-dune and frost-peak biomes
+- [x] Twelve building materials, including brick, marble, glass and glowstone
+- [x] Crystal sanctuary, sunstone ruins, lagoon, clouds and day/night sky
+- [x] Procedural bunnies, butterflies and Pırıltı guide spirit
 - [x] Selective material-batch rebuild for faster block edits
-- [x] Eight-slot hotbar layout on small screens
+- [x] Two-row twelve-slot hotbar for mobile screens
 - [x] First horizontal collision layer for trees and placed blocks
 - [x] Five collectible star shards and local/shared progress
-- [x] Pırıltı guide spirit with exploration and glide hints
 - [ ] Chunk streaming beyond the starter island
 - [ ] Full capsule collision, terrain step handling and reliable block targeting
 - [ ] Inventory stacks, persistent hotbar state and named local save slots
-- [ ] Doors, lights, stairs and decorative building pieces
+- [ ] More structural pieces: stairs, doors, lights, windows and rounded forms
 - [ ] Physical iPad/Windows performance and interaction test
 
 ## v0.3.0 — private co-op rooms
@@ -33,13 +33,14 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] Random room identifiers and secret invitation tokens
 - [x] Shareable invitation URL and browser-side token validation
 - [x] Four players per private room
-- [x] Basic player presence and movement sync
-- [x] Chunked world snapshot transfer and shared block edits
+- [x] Player movement and block state synchronization
+- [x] Shared star-shard collection
+- [x] Shared drawing stroke synchronization and bounded late-join snapshot
+- [x] Player-owned undo and host-only clear for the shared canvas
 - [x] Host kick, lock and close controls
 - [ ] Cross-network two-client tests on separate home Internet connections
 - [ ] Physical iPad Safari ↔ Windows Chrome/Edge playtest
-- [ ] Host migration and reconnect after host loss
-- [ ] Stronger server-authoritative anti-cheat / persistence architecture
+- [ ] Host migration, reconnect and durable shared-world persistence
 
 ## v0.4.0 — character feel and atmosphere
 
@@ -54,17 +55,19 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] More animals and simple interactions
 - [ ] Additional musical layers and independent volume control
 
-## v0.5.0 — social creative studio
+## v0.5.0 — social creative world
 
-- [ ] Shared drawing wall with a color palette, stamps and undo
-- [ ] Save and display group creations as gallery panels
-- [ ] Photo mode and shareable in-game postcards
+- [x] Shared drawing studio with palette, eraser, undo, host clear and PNG export
+- [x] Solo drawing history saved locally
+- [ ] Place saved drawings as framed art inside player-built spaces
+- [ ] Gallery rooms and group-created architecture showcases
 - [ ] Co-op parkour, exploration and timed collection challenges
+- [ ] Photo mode and shareable in-game postcards
 - [ ] Optional sky-volleyball mini-game for friends
 
-## v0.6.0 — Survival and crafting
+## v0.6.0 — Survival and deeper progression
 
-- [ ] Distinct Creative and Survival rules
+- [ ] Distinct Creative and optional Survival rules
 - [ ] Crafting recipes, crafting stations and progression
 - [ ] Inventory stacks and persistent world entities
 - [ ] Weather and more environmental events
