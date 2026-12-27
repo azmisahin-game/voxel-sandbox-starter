@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WORLD_RADIUS } from './terrain';
 export class PlayerController {
   private readonly keys=new Set<string>();
   private moveX=0; private moveY=0; private yaw=0.4; private pitch=-0.18;
@@ -44,8 +45,8 @@ export class PlayerController {
       const f=forward/Math.max(1,length),s=side/Math.max(1,length),sin=Math.sin(this.yaw),cos=Math.cos(this.yaw);
       this.camera.position.x+=(-sin*f+cos*s)*speed*dt; this.camera.position.z+=(-cos*f-sin*s)*speed*dt;
     }
-    this.camera.position.x=THREE.MathUtils.clamp(this.camera.position.x,-13,13);
-    this.camera.position.z=THREE.MathUtils.clamp(this.camera.position.z,-13,13);
+    this.camera.position.x=THREE.MathUtils.clamp(this.camera.position.x,-WORLD_RADIUS+1,WORLD_RADIUS-1);
+    this.camera.position.z=THREE.MathUtils.clamp(this.camera.position.z,-WORLD_RADIUS+1,WORLD_RADIUS-1);
     const floor=this.surfaceHeight(this.camera.position.x,this.camera.position.z)+1.65;
     if(this.jumpQueued&&this.camera.position.y<=floor+0.04)this.verticalVelocity=5.2;
     this.jumpQueued=false; this.verticalVelocity-=15*dt; this.camera.position.y+=this.verticalVelocity*dt;
