@@ -9,6 +9,7 @@
 - Block edits rebuild only the affected material batch rather than every block group.
 - The procedural island is 39×39 columns with meadow, sun-dune and frost-peak biomes.
 - Water, clouds, lighting, bunnies and butterflies are procedural meshes with no downloaded art assets.
+- Player characters are built from original procedural geometry and animated with lightweight limb pivots.
 - IndexedDB stores the local world; JSON export/import moves a local world between devices.
 - A Service Worker caches the app shell and same-origin build files after they are fetched.
 
@@ -20,30 +21,32 @@
 - `src/game/creatures.ts`: small procedurally modelled wildlife and deterministic wandering.
 - `src/game/birthdayFestival.ts`: local-calendar-gated procedural celebration scene; no external assets.
 - `src/game/guideSpirit.ts`: original floating guide character, proximity check and short dialogue.
-- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick, step-aware movement, block collision and hold-to-glide.
+- `src/game/CharacterAvatar.ts`: procedural humanoid model, palette assignment, walking animation and deployable wind-cape surfaces.
+- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick, third-person camera, block collision, jumping and forward-steered hold-to-glide.
+- `src/game/audio.ts`: optional Web Audio ambience, synthesized game effects, glide wind and mute control.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
-- `src/game/multiplayer.ts`: PeerJS Cloud rendezvous, browser-hosted WebRTC rooms and state synchronization.
+- `src/game/multiplayer.ts`: PeerJS Cloud signaling, invitation-only browser-hosted rooms and state synchronization.
 
 ## Multiplayer runtime
 
 1. GitHub Pages serves the static client.
-2. On **Hemen çevrimiçi oyna**, the client uses PeerJS Cloud's shared signaling service.
-3. The client scans 12 app-specific room IDs. The first visitor to claim an available ID becomes that room's browser host.
-4. Later players connect to the room over WebRTC data channels. STUN/TURN fallbacks help on networks that cannot establish a direct peer path.
-5. Each room accepts up to four players total. The browser host validates basic movement and block-edit limits and relays accepted updates.
-6. A host leaving ends that room; no host migration or shared persistent save exists.
-7. Solo IndexedDB saves are independent of public rooms.
+2. The room owner chooses **Arkadaşlarınla özel oda aç**. The client claims a random PeerJS ID and creates a random invitation token.
+3. The host creates a URL fragment containing the room ID and secret token. The fragment is not sent as part of the normal HTTP page request; invited players open the link and choose **Davet bağlantısıyla katıl**.
+4. The host checks the token during the initial WebRTC data-channel handshake. Clients without the token are rejected.
+5. Each room accepts up to four players total. The browser host validates basic player movement and block-edit limits and relays accepted updates.
+6. The host can lock new joins, remove guests or close the room. Leaving as host ends the room; no host migration or shared persistent save exists.
+7. Solo IndexedDB saves are independent of online rooms.
 
-The current theoretical room-slot ceiling is 12×4 = 48 players distributed over separate rooms. This is not a guaranteed PeerJS Cloud capacity or a promise of stable global concurrency. PeerJS documents that a single browser peer generally handles a handful of concurrent connections well; the four-player cap keeps each browser-host to three guest links.
+The invitation URL is a bearer secret, not an account-level friend verification system. Anyone who receives or is forwarded the complete link can join while the room is open. Share it only with the intended group. The client has no chat, voice, direct messages or custom free-text names.
 
-Quick play is a public matchmaking pool, not a private friend-room service. No account, invitation code or user-managed server is required, but PeerJS Cloud and public ICE endpoints are external dependencies with no uptime guarantee from this project.
+The current user-facing start flow is invite-only. Legacy public quick-play code remains in the multiplayer module but is not surfaced from the game menu.
 
-The player controller uses a lightweight horizontal footprint test against nearby block cells and a hold-to-glide fall-speed modifier. It is a first collision layer, not a full capsule/physics engine; slopes, stairs and moving entities still need dedicated work.
+The player controller now uses a third-person follow camera and an original wind-cape glide with forward drift and a capped descent speed. The character model is deliberately stylized rather than photorealistic; outfit selection is still future work. Horizontal block collision remains a first layer, not a full capsule/physics engine.
 
 ## Boundaries
 
-This is still an early Creative-mode foundation, not the finished game. Inventory stacks, full physics collision, chunk streaming, longer quest lines, player cosmetics, Survival, crafting, entity persistence and named save slots remain roadmap work.
+This is still an early Creative-mode foundation, not the finished game. Inventory stacks, full physics collision, chunk streaming, longer quest lines, player cosmetics, collaborative drawing tools, mini-games, Survival, crafting, entity persistence and named save slots remain roadmap work.
 
 ## Performance direction
 
@@ -56,4 +59,4 @@ This is still an early Creative-mode foundation, not the finished game. Inventor
 
 ## Persistence direction
 
-Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Public quick-play worlds are temporary; solo saves remain local.
+Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Online room worlds are temporary; solo saves remain local.
