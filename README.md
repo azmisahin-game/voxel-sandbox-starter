@@ -55,9 +55,9 @@ The app includes a web app manifest, app icons and a service worker. The service
 
 Solo world saves are stored locally in IndexedDB (with a small localStorage fallback). Use export/import to move a solo world between devices. The multiplayer room stores a separate shared copy of the world; it does not replace solo saves.
 
-The private-room client and Cloudflare Worker code are now in the repository. They support invitation-only rooms, approval before guests can edit, up to four players, shared block edits, basic player presence, host lock/kick/close controls, and automatic room-data expiry. There is no public lobby, text chat or voice chat.
+The private-room client and Cloudflare Worker code are now in the repository. They support invitation-only rooms, approval before guests can edit, up to four players, shared block edits, basic player presence, host lock/kick/close controls, same-device host resume, and automatic room-data expiry. There is no public lobby, text chat or voice chat.
 
-**Online multiplayer is not live yet:** the Worker still needs to be deployed to a Cloudflare Workers Free account and tested from two real devices. Follow [docs/FREE-MULTIPLAYER-SETUP.md](docs/FREE-MULTIPLAYER-SETUP.md). Do not upgrade to a paid plan to deploy this project.
+**Online multiplayer is not live yet:** the Worker still needs to be deployed to a Cloudflare Workers Free account and tested from two real devices. Follow [docs/FREE-MULTIPLAYER-SETUP.md](docs/FREE-MULTIPLAYER-SETUP.md). Do not upgrade to a paid plan to deploy this project. The host can resume the same room only from the same browser/device; guest auto-reconnect is still pending.
 
 Read [docs/MULTIPLAYER-DESIGN.md](docs/MULTIPLAYER-DESIGN.md) and [docs/FREE-MULTIPLAYER-SETUP.md](docs/FREE-MULTIPLAYER-SETUP.md) for the implementation and setup details.
 
