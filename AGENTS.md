@@ -4,7 +4,7 @@ You are the engineering agent for Little Realms in `azmisahin-game/voxel-sandbox
 
 ## Mission
 
-Build a high-quality, original voxel sandbox that works in iPad Safari and Windows Chrome/Edge from one codebase. It should be child-friendly, installable as a PWA, playable offline in solo mode, and support private co-op with trusted friends when the multiplayer server is deployed.
+Build a high-quality, original voxel sandbox that works in iPad Safari and Windows Chrome/Edge from one codebase. It should be child-friendly, installable as a PWA, playable offline in solo mode, and support private co-op with trusted friends where their devices share a local network.
 
 ## Start here
 
@@ -26,14 +26,14 @@ Read these first:
 - Validate all imported save data and version the save schema.
 - Keep the iPad touch layout first-class; do not treat it as a desktop afterthought.
 - Never include ads, trackers, public chat, voice chat, stranger matchmaking, third-party account requirements, or external API keys by default.
-- Never copy Minecraft code, textures, branding, UI artwork, or other proprietary assets. Create original assets and naming.
+- Multiplayer must not require a hosted room server, signaling provider, STUN/TURN endpoint or cloud account by default. The current no-service implementation is same-local-network only; never claim it guarantees cross-Internet play.
+- Do not add a paid service or external multiplayer provider without an explicit product decision.
+- Never copy Minecraft code, textures, branding, UI artwork or other proprietary assets. Create original assets and naming.
 - Do not claim that an unimplemented feature exists.
 - Do not claim iPad, offline or PWA installation was verified without testing the real platform.
-- Never deploy a billable multiplayer host or enable a paid service without explicit owner approval.
-- Do not expose server secrets in the Vite client bundle.
-- Preserve the invitation, one-time ticket, host approval, room capacity, block validation, rate limits and room-data retention controls in `docs/MULTIPLAYER-DESIGN.md` when extending multiplayer.
-- A private room ID is not an authorization secret. Validate the expiring, limited-use invite token and require host approval.
-- Validate all client movement and block actions on the room service. Movement is currently only bounded/rate-checked, not full authoritative physics; do not claim otherwise. Inventory/crafting authority is not implemented.
+- Preserve invitation pairing, host approval, room capacity, block validation and rate limits when extending direct multiplayer.
+- The host is a browser client, not a trusted authoritative server. Treat this as a trusted-friends prototype, not a public competitive game.
+- Do not add open text or voice chat; there is intentionally no arbitrary chat protocol.
 
 ## Definition of done
 
@@ -43,14 +43,13 @@ For every meaningful change:
 3. Run `npm run lint`.
 4. Run `npm run test`.
 5. Run `npm run build`.
-6. Update `docs/ROADMAP.md`, `docs/QUALITY-GATES.md`, and `CHANGELOG.md` where appropriate.
-7. Summarize files changed, tests actually run, known limitations, and any manual GitHub settings still required.
+6. Update `docs/ROADMAP.md`, `docs/QUALITY-GATES.md` and `CHANGELOG.md` where appropriate.
+7. Summarize files changed, tests actually run, known limitations and any manual steps still required.
 
 ## Next tasks
 
-1. Complete the core world: chunk streaming, collision, robust block targeting, inventory/hotbar, named save slots.
+1. Complete the core world: chunk streaming, collision, robust block targeting, inventory/hotbar and named save slots.
 2. Complete a reliable single-player Creative loop.
-3. Deploy the Cloudflare Worker on the Free plan and connect its URL to the GitHub Pages build.
-4. Run two-client room, invite/approval, movement and shared-block tests on Windows and iPad.
-5. Add reconnect, stronger server-side movement/physics validation and automated room security tests.
-6. Add Survival, crafting, animals, NPCs, day/night and weather as separate tested milestones.
+3. Test same-Wi-Fi direct connections on iPad and Windows, then harden reconnect and world transfer.
+4. Add Survival, crafting, animals, NPCs, day/night and weather as separate tested milestones.
+5. Only consider cross-Internet multiplayer after an explicit decision about a signaling/relay dependency.
