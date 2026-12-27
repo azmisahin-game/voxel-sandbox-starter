@@ -8,6 +8,9 @@ All notable project changes will be recorded here.
 - Added a glowing crystal sanctuary, sunstone ruins, animated lagoon water, drifting clouds and a day/night sky.
 - Added procedural wandering bunnies and butterflies using original geometry.
 - Improved block-edit performance by rebuilding only the affected material's instanced mesh.
+- Added a five-piece star-shard discovery route with solo local progress and shared room collection.
+- Added a first horizontal collision layer for trees and blocks placed at player height.
+- Added color-coded remote characters with floating display-name tags and resource cleanup.
 - Improved movement synchronization cadence for smoother remote-player motion.
 - Added a date-gated local celebration scene and calendar tests.
 - Kept the four-player public quick-play room limit and PeerJS Cloud dependency; cross-network physical-device tests are still outstanding.
