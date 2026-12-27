@@ -14,7 +14,7 @@ type Limb = {
 export class CharacterAvatar {
   readonly group = new THREE.Group();
   private readonly geometries: THREE.BufferGeometry[] = [];
-  private readonly materials: THREE.MeshStandardMaterial[] = [];
+  private readonly materials: THREE.Material[] = [];
   private readonly coatMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
   private readonly trimMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68 });
   private readonly capeMaterial = new THREE.MeshStandardMaterial({
@@ -46,7 +46,7 @@ export class CharacterAvatar {
   constructor(scene: THREE.Scene, paletteIndex = 0) {
     this.materials.push(
       this.coatMaterial, this.trimMaterial, this.capeMaterial, this.hairMaterial,
-      this.skinMaterial, this.bootMaterial, this.eyeMaterial as unknown as THREE.MeshStandardMaterial,
+      this.skinMaterial, this.bootMaterial, this.eyeMaterial,
       this.wingMaterial,
     );
 
@@ -121,6 +121,7 @@ export class CharacterAvatar {
     this.group.add(this.glider);
 
     this.setPaletteIndex(paletteIndex);
+    scene.add(this.group);
   }
 
   private geometry<T extends THREE.BufferGeometry>(value: T): T {
