@@ -671,7 +671,9 @@ const stopTouchMining=()=>{
 };
 touchBreak.addEventListener('pointerdown',event=>{
   event.preventDefault();
-  touchBreak.setPointerCapture(event.pointerId);
+  try { touchBreak.setPointerCapture(event.pointerId); } catch {
+    // The press may be cancelled by the browser while changing app focus.
+  }
   breakBlock();
   stopTouchMining();
   mineRepeatTimer=window.setInterval(breakBlock,260);
