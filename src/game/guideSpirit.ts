@@ -102,6 +102,5 @@ export class GuideSpirit {
     this.earMaterial.dispose();
     this.eyeMaterial.dispose();
     this.ringMaterial.dispose();
-    this.light.dispose();
   }
 }
