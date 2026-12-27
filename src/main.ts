@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK_TYPES, DEFAULT_BLOCK, type BlockType } from './game/blockTypes';
 import { BlockWorld } from './game/BlockWorld';
+import { FriendlyCreatures } from './game/creatures';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
@@ -76,6 +77,7 @@ for(let index=0;index<7;index++) {
 }
 
 const world=new BlockWorld(scene);
+const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
 const player=new PlayerController(camera,renderer.domElement,(x,z)=>world.surfaceHeight(x,z));
 let selectedBlock:BlockType=DEFAULT_BLOCK;
 let active=false;
@@ -392,6 +394,7 @@ renderer.setAnimationLoop(now=>{
   sun.intensity=0.22+daylight*1.9;
   hemisphere.intensity=0.42+daylight*1.55;
   world.update(now);
+  creatures.update(now);
 
   for(const cloud of clouds) {
     cloud.group.position.x+=cloud.speed*dt;
