@@ -11,3 +11,4 @@ All notable project changes will be recorded here.
 - Local world save/load and JSON backup import/export.
 - PWA shell, GitHub Actions CI and GitHub Pages deployment workflow.
 - Initial automated tests and device test plan.
+- Documented a child-safe friends-only multiplayer direction using private rooms, invite validation and host approval; no multiplayer server is deployed yet.
