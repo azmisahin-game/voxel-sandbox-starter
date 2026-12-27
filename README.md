@@ -1,45 +1,52 @@
 # Little Realms
 
-**A cozy, original 3D voxel adventure sandbox for iPad and Windows.**
+**An original 3D creative adventure and social world for iPad and Windows.**
 
-Little Realms is a browser-first world for building, exploring and playing with friends. One web app supports touch controls on iPad and keyboard/mouse on Windows. The project is evolving toward a colorful, storybook fantasy world with original regions, landmarks and friendly creatures.
+Little Realms combines block building, third-person exploration, character movement, small shared creative activities and invite-only co-op. It is a browser-first web app with touch controls on iPad and keyboard/mouse on Windows.
 
 ## Current status
 
-- [x] Vite + TypeScript + Three.js foundation
-- [x] Expanded 39×39 island with three deterministic biomes: meadow, sun dunes and frost peaks
-- [x] Glowing crystal sanctuary, sunstone ruins, animated lagoon, drifting clouds and a day/night sky
-- [x] Procedural friendly bunnies and butterflies
-- [x] Pırıltı, a floating guide spirit with nearby dialogue and exploration/gliding hints
-- [x] Eight build materials, including sand, snow and star crystal
+- [x] Vite + TypeScript + Three.js foundation and GitHub Pages deployment
+- [x] Expanded 39×39 island with meadow, sun-dune and frost-peak biomes
+- [x] Crystal sanctuary, sunstone ruins, animated lagoon, drifting clouds and day/night lighting
+- [x] Procedural bunnies, butterflies and Pırıltı guide spirit
+- [x] Twelve construction materials: grass, dirt, stone, wood, leaves, sand, snow, crystal, brick, marble, glass and glowstone
+- [x] Two-row twelve-slot building hotbar sized for touch screens
+- [x] Block mining, placement, local world save/load and JSON backup import/export
 - [x] Third-person follow camera with mouse/touch orbit controls
-- [x] Wind-cape glide with forward steering and slower descent
-- [x] Block mining, placement and local world save/load
-- [x] JSON world backup import/export
-- [x] PWA shell, service worker, CI and GitHub Pages deployment
-- [x] Procedural articulated player characters with walking/jump/glide animation
-- [x] Four distinct character color palettes, assigned uniquely within a room
-- [x] Synthesized ambient wind, movement and discovery sounds with a mute control
-- [x] Invitation-only four-player rooms with a shareable secret-link token
-- [x] Shared player/block state and host kick/lock/close controls
-- [x] Date-gated local celebration scene and automated calendar tests
-- [ ] Two real devices tested across separate home networks
-- [x] Basic horizontal collision against trees and player-built blocks
-- [ ] More complete collision, robust block targeting, inventory stacks and named save slots
-- [x] Five hidden star shards with shared multiplayer and local solo progress
-- [ ] More guided quests, player cosmetics and more wildlife
-- [ ] Survival, crafting, weather and richer multiplayer persistence
-- [ ] Physical iPad/PWA/offline acceptance testing
+- [x] Original articulated character with walk/idle movement and a forward-steered wind-cape glide
+- [x] Four distinct character palettes assigned uniquely within each room
+- [x] Synthesized ambient wind, jump/build/collect sounds and a mute control
+- [x] Invitation-only four-player rooms with shareable secret-link tokens
+- [x] Shared player movement, blocks, star-shard discoveries and room state
+- [x] Shared drawing studio with color palette, eraser, personal undo, host clear and PNG export
+- [x] Last 40 drawing strokes transferred to new room members
+- [x] Solo artwork stored locally on the device
+- [x] Date-gated local celebration scene and calendar tests
+- [ ] Physical iPad/Windows performance and interaction testing
+- [ ] Cross-network private room acceptance testing
+- [ ] Full capsule collision, inventory stacks and named world slots
+- [ ] More outfits, accessories, emotes and photo mode
+- [ ] More quests, co-op parkour and optional sports mini-games
+- [ ] Persistent room worlds, host migration and reconnect
 
-Features are only marked complete after implementation and verification.
+Features are only marked complete after automated checks or implementation evidence. Physical-device and network acceptance items remain unchecked until tested on actual devices.
 
 ## Play
 
-Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/). Choose **Arkadaşlarınla özel oda aç** to create a room, then copy the invitation link from the player panel and send it to the people you know. Friends open that link and choose **Davet bağlantısıyla katıl**. Each room holds up to four players, including its host.
+Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/).
 
-The invitation URL contains a random room ID and secret token. Anyone who receives or is forwarded that link can join, so share it only with the intended friends. The host can lock new joins, remove a guest or close the room.
+Choose **Arkadaşlarınla özel oda aç** to create a room. Open **Oyuncular**, copy the invitation link and share it only with the intended friends. They open the link and choose **Davet bağlantısıyla katıl**. Rooms hold up to four players, including the host.
 
-Choose **Tek başıma oyna** for solo play without connecting to the multiplayer service.
+Choose **Tek başıma oyna** for solo creative play. Block building remains part of both modes. Open **Atölye** while playing to draw on a shared canvas with the room, undo your own last stroke and save the result as PNG.
+
+The invitation URL is a bearer secret: anyone who receives the complete link can join until the host locks the room. The host can remove players or close the room.
+
+## Controls
+
+- Windows: WASD to move, mouse to orbit, Space to jump and hold while airborne to glide, left-click to mine, right-click or E to place.
+- iPad: left joystick to move, drag the world to orbit, hold the jump button while airborne to glide, and use the on-screen mine/place buttons.
+- Select construction materials using the hotbar; keyboard shortcuts are 1–9, 0, - and =.
 
 ## Development
 
@@ -50,7 +57,7 @@ npm install
 npm run dev
 ```
 
-Checks:
+Quality checks:
 
 ```bash
 npm run typecheck
@@ -61,25 +68,19 @@ npm run build
 
 Open the Vite development URL at `/voxel-sandbox-starter/` because this repository is configured for GitHub Pages project-path hosting.
 
-## GitHub Pages
-
-Target URL: https://azmisahin-game.github.io/voxel-sandbox-starter/
-
-The Pages workflow builds and deploys `dist/` on pushes to `main`. In GitHub, verify **Settings → Pages → Build and deployment → Source → GitHub Actions**.
-
 ## Multiplayer, privacy and limits
 
-The friend-room flow uses the free, shared PeerJS Cloud service for signaling. It does not require accounts, a user-managed server or a paid subscription. Gameplay data normally travels directly between browsers over WebRTC; STUN/TURN fallback servers may relay traffic when direct connectivity is not possible.
+Private rooms use the free shared PeerJS Cloud service for signaling. The app does not require accounts, a user-managed server or a paid subscription. Gameplay normally travels directly between browsers over WebRTC; public STUN/TURN fallback services may relay connections when needed.
 
-Rooms are created by one browser and joined with a shareable invitation URL containing a random PeerJS room ID and a secret token. This is **link-based access, not verified friend identity**: anyone who obtains the link can enter until the host locks the room. Share it only with intended friends. Display names are selected from a fixed list. There is no text chat, voice chat, direct messaging, friend search or custom profile. Each room has a four-player cap; its browser host can kick players, lock new joins or close the room.
+Room access uses a random PeerJS ID and secret invitation token. This is link-based access, not verified friend identity. Anyone who receives or is forwarded the complete invitation link can join while the room is open. Display names come from a fixed list. There is no text chat, voice chat, direct messaging, friend search, custom profile, ads or behavioral analytics. The host can remove guests, lock new joins or close the room.
 
-The first player's browser hosts the room. If the host closes the tab, loses connection or leaves, the room ends and everyone is disconnected. Shared world state is temporary, not a cloud save. PeerJS Cloud is a free shared service, not a dedicated production backend or uptime guarantee. Some restrictive networks may still fail to connect. If online play is unavailable, solo play remains available.
+The first player's browser hosts the room. If the host closes the tab or loses connection, the room ends. Shared online world state is temporary, not a cloud save. PeerJS Cloud is a free shared service, not a dedicated production backend or uptime guarantee. Some restrictive networks may still fail; solo play remains available.
 
-The game intentionally has no chat or voice communication. Do not share real names, contact details, school information or location in an invitation or other online context. Supervise online play as appropriate.
+The drawing studio shares strokes only with players in the same room. It has no text field or image upload. Drawings can still be user-generated content, so use invitation links only with people the group trusts.
 
 ## PWA and offline behavior
 
-The app includes a web app manifest, app icons and a service worker. The service worker caches the app shell and same-origin build files after they are fetched. On iPad, open the site in Safari and use **Share → Add to Home Screen**. Offline launch should be checked on a physical device after the app has loaded online at least once. Solo play is separate from online matchmaking.
+The app includes a web app manifest, app icons and a service worker. On iPad, open the site in Safari and use **Share → Add to Home Screen**. Offline solo launch and long-session stability must still be checked on a physical device after the app has loaded online at least once.
 
 ## Documents
 
@@ -87,4 +88,4 @@ Read `AGENTS.md`, then `docs/PROJECT-VISION.md`, `docs/ARCHITECTURE.md`, `docs/R
 
 ## Original content and license
 
-Little Realms is an original voxel sandbox project. Do not use Minecraft branding, proprietary assets, textures, source code or confusingly similar trade dress. Licensed under MIT; see `LICENSE`.
+Little Realms uses original procedural geometry and game logic. Do not use Minecraft branding, proprietary assets, textures, source code or confusingly similar trade dress. Licensed under MIT; see `LICENSE`.
