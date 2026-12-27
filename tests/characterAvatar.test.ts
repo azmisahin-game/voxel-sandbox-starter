@@ -25,6 +25,11 @@ describe('third-person character avatar',()=>{
     expect(group.position.y).toBeGreaterThanOrEqual(4);
     avatar.updateAnimation(1400,false,true);
     avatar.setPaletteIndex(5);
+    avatar.setHairStyle(1);
+    expect(avatar.paletteIndex).toBe(5);
+    expect(avatar.hairStyleIndex).toBe(1);
+    avatar.setHairStyle(4);
+    expect(avatar.hairStyleIndex).toBe(1);
 
     avatar.dispose();
     avatar=undefined;
