@@ -23,6 +23,8 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] Twelve-slot hotbar remains usable on narrow touch screens.
 - [ ] Player cannot walk through a tree trunk or a block placed at body height.
 - [ ] Third-person camera follows behind the character and responds to mouse/touch orbit.
+- [ ] Outfit palette and hairstyle choices persist after reload.
+- [ ] Different players in a room receive distinct outfit palettes.
 - [ ] Character legs/arms animate while moving; the wind cape opens during glide.
 - [ ] Holding jump while airborne provides forward glide and slows descent.
 - [ ] Ambient/effect audio starts after a user gesture and can be muted.
