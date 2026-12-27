@@ -1,6 +1,6 @@
 # Roadmap
 
-Status is deliberately conservative. Code-only milestones may be marked complete while deployment and device acceptance remain unchecked. The room server is not live until the separate Free-plan deployment has been completed.
+Status is deliberately conservative. Code-only milestones may be marked complete while device acceptance remains unchecked.
 
 ## v0.1.0 — playable foundation (CI verified)
 
@@ -11,7 +11,6 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] Basic block mining and placement
 - [x] Local save/load and JSON export/import
 - [x] PWA shell, CI, Pages deployment and unit-test foundation
-- [x] Typecheck, lint, six unit tests and production build pass in GitHub Actions
 - [ ] Test on a real iPad and Windows browser
 
 ## v0.2.0 — robust world and Creative mode
@@ -23,21 +22,17 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] Doors, lights, stairs and decorative blocks
 - [ ] iPad/desktop control polish and performance budgets
 
-## v0.3.0 — friends-only multiplayer (Creative co-op)
+## v0.3.0 — friends-only local co-op
 
-- [x] Cloudflare Worker + SQLite-backed Durable Object room service code
-- [x] Private four-player rooms; no public room browser or random matchmaking
-- [x] Cryptographically random, hashed invitation tokens with expiry and use limits
-- [x] One-time connection ticket and host approval before guests can interact
-- [x] Fixed safe display-name list, no open text or voice chat
-- [x] Bounded/rate-limited player presence updates and simple remote avatars
-- [x] Shared block break/place with server validation and persisted room state
-- [x] Host lock, kick, close room and inactivity-based data expiry
-- [x] Same-device host resume using a browser-local owner key
-- [ ] Deploy the Worker to the owner's Cloudflare Free account
-- [ ] Two-client integration tests and physical iPad/Windows playtest
-- [ ] Automatic guest reconnect, stronger movement authority and automated security tests
-- [ ] Survival co-op with server-owned inventory/crafting
+- [x] Direct WebRTC data-channel implementation without room/signaling/STUN/TURN services
+- [x] Manual offer/answer invitation pairing UI
+- [x] Private four-player room cap and fixed safe display names
+- [x] Host approval, lock, kick and close controls
+- [x] Basic player presence and shared block edits
+- [ ] Same-Wi-Fi two-client integration tests
+- [ ] Physical iPad Safari ↔ Windows Chrome/Edge playtest
+- [ ] More robust world snapshot chunking and guest reconnect
+- [ ] Cross-Internet play (requires a separate decision on signaling/relay infrastructure)
 
 ## v0.4.0 — Survival and crafting
 
@@ -46,7 +41,7 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] Health, hunger, food, tools and resources
 - [ ] Containers, item stacks and inventory persistence
 - [ ] World options and difficulty settings
-- [ ] Server-authoritative Survival rules in co-op (no client-trusted inventory)
+- [ ] Shared, validated Survival rules for co-op
 
 ## v0.5.0 — living world
 
@@ -63,10 +58,10 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] Windows Chrome and Edge testing
 - [ ] PWA install testing
 - [ ] Offline solo launch after first successful online load
-- [ ] Network interruption, reconnect and room-full testing
+- [ ] Local network interruption and reconnect testing
 - [ ] Large-world save/load and import/export stress testing
 - [ ] Accessibility, reduced motion and performance presets
-- [ ] Child-safety review for invitation, approval, moderation and data retention
+- [ ] Child-safety review for invitation, approval and local room lifecycle
 
 ## v1.0.0 — release
 
@@ -74,4 +69,4 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] No critical or high-severity open defects
 - [ ] Release notes, support instructions and known limitations
 - [ ] GitHub Pages release and tagged downloadable web build
-- [ ] Multiplayer service deployed and monitored, if owner-approved
+- [ ] Local co-op acceptance tests pass on target devices
