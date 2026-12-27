@@ -3,6 +3,7 @@ import { isBlockType } from "./blockTypes";
 import { STAR_SHARD_SPOTS } from "./starShards";
 import { terrainHeight } from "./terrain";
 import { isArtStroke, MAX_SHARED_ART_STROKES, type ArtStroke } from "./artStudio";
+import type { CharacterAppearance } from "./CharacterAvatar";
 
 export const SAFE_PLAYER_NAMES = [
   "Papatya",
@@ -28,6 +29,7 @@ export type RoomPlayer = {
   role: "host" | "guest";
   status: "pending" | "approved" | "disconnected" | "kicked";
   position: PlayerPosition | null;
+  appearance?: CharacterAppearance;
 };
 
 export type RoomMessage = {
@@ -95,6 +97,13 @@ function safeBlock(value: unknown): value is BlockRecord {
     && typeof block.type === "string" && isBlockType(block.type);
 }
 
+function safeAppearance(value: unknown): value is CharacterAppearance {
+  if (!value || typeof value !== "object") return false;
+  const appearance = value as Partial<CharacterAppearance>;
+  return Number.isInteger(appearance.palette) && (appearance.palette ?? -1) >= 0 && (appearance.palette ?? 99) < 8
+    && Number.isInteger(appearance.hair) && (appearance.hair ?? -1) >= 0 && (appearance.hair ?? 99) < 3;
+}
+
 function safeName(value: unknown): value is string {
   return typeof value === "string" && SAFE_PLAYER_NAMES.includes(value as (typeof SAFE_PLAYER_NAMES)[number]);
 }
@@ -149,6 +158,7 @@ export class MultiplayerClient {
   private blocks: BlockRecord[] = [];
   private collectedShards = new Set<string>();
   private artStrokes: ArtStroke[] = [];
+  private appearance: CharacterAppearance = { palette: 0, hair: 0 };
   private roomSlot = 0;
   private privateRoomToken: string | null = null;
   onMessage: ((message: RoomMessage) => void) | null = null;
@@ -177,6 +187,7 @@ export class MultiplayerClient {
   async createPrivateRoom(
     world: { seed: number; blocks: Array<BlockRecord> },
     displayName: string,
+    appearance: CharacterAppearance = { palette: 0, hair: 0 },
   ): Promise<void> {
     this.reset();
     if (!isMultiplayerConfigured()) {
@@ -185,6 +196,7 @@ export class MultiplayerClient {
 
     this.playerId = randomId();
     this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
+    this.appearance = safeAppearance(appearance) ? appearance : { palette: 0, hair: 0 };
     this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
     this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
     this.privateRoomToken = randomId();
@@ -206,6 +218,7 @@ export class MultiplayerClient {
           role: "host",
           status: "approved",
           position: null,
+          appearance: { ...this.appearance },
         });
         candidate.on("connection", (connection) => this.attachHostConnection(connection));
         candidate.on("disconnected", () => {
@@ -233,7 +246,12 @@ export class MultiplayerClient {
     });
   }
 
-  async joinPrivateRoom(roomId: string, token: string, displayName: string): Promise<void> {
+  async joinPrivateRoom(
+    roomId: string,
+    token: string,
+    displayName: string,
+    appearance: CharacterAppearance = { palette: 0, hair: 0 },
+  ): Promise<void> {
     if (!/^little-realms-private-[a-f0-9-]{36}$/i.test(roomId) || !/^[a-f0-9-]{36}$/i.test(token)) {
       throw new Error("Davet bağlantısı geçersiz veya eksik.");
     }
@@ -244,6 +262,7 @@ export class MultiplayerClient {
 
     this.playerId = randomId();
     this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
+    this.appearance = safeAppearance(appearance) ? appearance : { palette: 0, hair: 0 };
     const peer = new Peer(`lr-player-${randomId()}`, PEER_OPTIONS);
     this.peer = peer;
 
@@ -280,6 +299,7 @@ export class MultiplayerClient {
             token,
             playerId: this.playerId,
             displayName: this.playerName,
+            appearance: this.appearance,
           });
         });
 
@@ -509,6 +529,18 @@ export class MultiplayerClient {
       const playerId = typeof message.playerId === "string" && /^[a-f0-9-]{20,64}$/i.test(message.playerId)
         ? message.playerId : randomId();
       const requestedName = safeName(message.displayName) ? message.displayName : pickSafePlayerName();
+      const requestedAppearance = safeAppearance(message.appearance)
+        ? message.appearance
+        : { palette: 0, hair: 0 };
+      const occupiedPalettes = new Set(
+        [...this.players.values()].map((player) => player.appearance?.palette).filter((palette) => palette !== undefined),
+      );
+      let palette = requestedAppearance.palette;
+      if (occupiedPalettes.has(palette)) {
+        const available = Array.from({ length: 8 }, (_, index) => index).find((index) => !occupiedPalettes.has(index));
+        if (available !== undefined) palette = available;
+      }
+      const appearance: CharacterAppearance = { palette, hair: requestedAppearance.hair };
       const occupiedNames = new Set([...this.players.values()].map((player) => player.name));
       const name = occupiedNames.has(requestedName)
         ? SAFE_PLAYER_NAMES.find((candidate) => !occupiedNames.has(candidate)) ?? requestedName
@@ -526,6 +558,7 @@ export class MultiplayerClient {
         role: "guest",
         status: "approved",
         position: null,
+        appearance,
       });
 
       this.sendWorldSnapshot(connection, playerId);
@@ -817,6 +850,7 @@ export class MultiplayerClient {
     this.collectedShards.clear();
     this.artStrokes = [];
     this.roomSlot = 0;
+    this.appearance = { palette: 0, hair: 0 };
     this.privateRoomToken = null;
   }
 }
