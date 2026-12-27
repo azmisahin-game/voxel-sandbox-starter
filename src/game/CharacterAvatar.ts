@@ -5,7 +5,13 @@ const PALETTES = [
   { coat: 0xd47c78, trim: 0xffd7b6, cape: 0x9d5368, hair: 0x51404a },
   { coat: 0x71aa91, trim: 0xe8d9a5, cape: 0x3f806b, hair: 0x344b43 },
   { coat: 0x9b86c6, trim: 0xe8d4f1, cape: 0x625087, hair: 0x403a5d },
+  { coat: 0xd3a85e, trim: 0xffebbd, cape: 0x98713b, hair: 0x50352d },
+  { coat: 0x5f82b9, trim: 0xd4e4fa, cape: 0x405c91, hair: 0x302d42 },
+  { coat: 0xb987a9, trim: 0xf5dce8, cape: 0x8e5b7b, hair: 0x493448 },
+  { coat: 0x8d9a9d, trim: 0xe5e7df, cape: 0x56676f, hair: 0x29343a },
 ] as const;
+
+export type CharacterAppearance = { palette: number; hair: number };
 
 type Limb = {
   pivot: THREE.Group;
@@ -37,6 +43,7 @@ export class CharacterAvatar {
   private readonly rightLeg: Limb;
   private readonly leftArm: Limb;
   private readonly rightArm: Limb;
+  private readonly hairStyleGroups: THREE.Group[] = [];
   private readonly cape: THREE.Mesh;
   private readonly glider: THREE.Group;
   private readonly leftWing: THREE.Mesh;
@@ -67,20 +74,7 @@ export class CharacterAvatar {
     head.position.set(0, 1.86, 0.015);
     this.group.add(head);
 
-    const hairCap = this.mesh(new THREE.SphereGeometry(0.25, 14, 10), this.hairMaterial);
-    hairCap.scale.set(1.05, 0.72, 1.08);
-    hairCap.position.set(0, 1.98, -0.025);
-    this.group.add(hairCap);
-
-    const fringe = this.mesh(new THREE.SphereGeometry(0.16, 12, 8), this.hairMaterial);
-    fringe.scale.set(1.15, 0.45, 0.48);
-    fringe.position.set(0, 1.92, 0.18);
-    this.group.add(fringe);
-
-    const ponytail = this.mesh(new THREE.CapsuleGeometry(0.085, 0.25, 3, 7), this.hairMaterial);
-    ponytail.position.set(0, 1.73, -0.22);
-    ponytail.rotation.x = -0.25;
-    this.group.add(ponytail);
+    for (let style = 0; style < 3; style += 1) this.createHairStyle(style);
 
     for (const side of [-1, 1]) {
       const eye = this.mesh(new THREE.SphereGeometry(0.025, 8, 6), this.eyeMaterial);
@@ -121,7 +115,43 @@ export class CharacterAvatar {
     this.group.add(this.glider);
 
     this.setPaletteIndex(paletteIndex);
+    this.setHairStyle(0);
     scene.add(this.group);
+  }
+
+  private createHairStyle(style: number): void {
+    const group = new THREE.Group();
+    const cap = this.mesh(new THREE.SphereGeometry(0.25, 14, 10), this.hairMaterial);
+    cap.scale.set(1.05, style === 2 ? 0.58 : 0.72, 1.08);
+    cap.position.set(0, 1.98, -0.025);
+    group.add(cap);
+
+    const fringe = this.mesh(new THREE.SphereGeometry(0.16, 12, 8), this.hairMaterial);
+    fringe.scale.set(style === 2 ? 1.25 : 1.15, 0.45, 0.48);
+    fringe.position.set(style === 2 ? -0.045 : 0, 1.92, 0.18);
+    group.add(fringe);
+
+    if (style === 0) {
+      const ponytail = this.mesh(new THREE.CapsuleGeometry(0.085, 0.25, 3, 7), this.hairMaterial);
+      ponytail.position.set(0, 1.73, -0.22);
+      ponytail.rotation.x = -0.25;
+      group.add(ponytail);
+    } else if (style === 1) {
+      for (const side of [-1, 1]) {
+        const lock = this.mesh(new THREE.CapsuleGeometry(0.075, 0.34, 3, 7), this.hairMaterial);
+        lock.position.set(side * 0.2, 1.67, -0.015);
+        lock.rotation.z = side * -0.08;
+        group.add(lock);
+      }
+    } else {
+      const sweptLock = this.mesh(new THREE.SphereGeometry(0.105, 10, 8), this.hairMaterial);
+      sweptLock.scale.set(0.85, 0.55, 1.5);
+      sweptLock.position.set(-0.14, 1.91, 0.13);
+      group.add(sweptLock);
+    }
+
+    this.hairStyleGroups.push(group);
+    this.group.add(group);
   }
 
   private geometry<T extends THREE.BufferGeometry>(value: T): T {
@@ -165,6 +195,14 @@ export class CharacterAvatar {
     this.hairMaterial.color.setHex(palette.hair);
     this.wingMaterial.color.setHex(palette.trim);
     this.wingMaterial.emissive.setHex(palette.cape);
+  }
+
+  setHairStyle(index: number): void {
+    const selected = ((Math.trunc(index) % this.hairStyleGroups.length) + this.hairStyleGroups.length)
+      % this.hairStyleGroups.length;
+    this.hairStyleGroups.forEach((group, style) => {
+      group.visible = style === selected;
+    });
   }
 
   setPose(position: { x: number; y: number; z: number }, yaw: number): void {
