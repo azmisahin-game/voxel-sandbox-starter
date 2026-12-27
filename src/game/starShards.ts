@@ -34,9 +34,7 @@ export class StarShardHunt {
       const crystal=new THREE.Mesh(this.crystalGeometry,this.crystalMaterial);
       const ring=new THREE.Mesh(this.ringGeometry,this.ringMaterial);
       ring.rotation.x=Math.PI/2;
-      const glint=new THREE.PointLight(0x70dfff,0.7,4,2);
-      glint.position.y=0.1;
-      group.add(crystal,ring,glint);
+      group.add(crystal,ring);
       group.position.set(spot.x,surfaceHeight(spot.x,spot.z)+1.45,spot.z);
       group.userData.baseY=group.position.y;
       group.userData.phase=STAR_SHARD_SPOTS.indexOf(spot)*1.37;
