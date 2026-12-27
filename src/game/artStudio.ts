@@ -76,6 +76,10 @@ export class ArtStudio {
     this.redraw();
   };
 
+  refreshSize(): void {
+    this.resize();
+  }
+
   private bindEvents(): void {
     this.canvas.addEventListener("pointerdown", (event) => {
       event.preventDefault();
