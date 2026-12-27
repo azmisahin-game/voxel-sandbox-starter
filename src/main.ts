@@ -383,7 +383,8 @@ let previousTime=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=Math.min((now-previousTime)/1000,0.05);previousTime=now;
 
-  const cycle=(now%360_000)/360_000*Math.PI*2;
+  const worldTime=Date.now();
+  const cycle=(worldTime%360_000)/360_000*Math.PI*2;
   const sunHeight=Math.sin(cycle);
   const daylight=THREE.MathUtils.clamp((sunHeight+0.16)/0.72,0.1,1);
   const goldenHour=THREE.MathUtils.clamp(1-Math.abs(sunHeight)*2.3,0,1);
@@ -393,8 +394,8 @@ renderer.setAnimationLoop(now=>{
   sun.position.set(Math.cos(cycle)*34,Math.max(-7,sunHeight*34),Math.sin(cycle)*34);
   sun.intensity=0.22+daylight*1.9;
   hemisphere.intensity=0.42+daylight*1.55;
-  world.update(now);
-  creatures.update(now);
+  world.update(worldTime);
+  creatures.update(worldTime);
 
   for(const cloud of clouds) {
     cloud.group.position.x+=cloud.speed*dt;
