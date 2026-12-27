@@ -212,6 +212,7 @@ export class MultiplayerClient {
       if (message.type === "room:approved") this.approved = true;
       if (message.type === "room:waiting") this.approved = false;
       if (message.type === "room:locked") this.locked = Boolean(message.locked);
+      if (message.type === "players" && typeof message.locked === "boolean") this.locked = message.locked;
       if (message.type === "room:closed" || message.type === "room:kicked") {
         this.approved = false;
         this.socket = null;
