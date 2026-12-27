@@ -154,16 +154,16 @@ function handleRoomMessage(event:RoomMessage):void {
       const blocks=event.blocks as BlockRecord[];
       world.load(blocks,event.seed);
       if(multiplayer.isHost) {
-        friendsStatus.textContent='Özel dünyan geri yüklendi. Yeni davet bağlantısını arkadaşlarına gönderebilirsin.';
+        friendsStatus.textContent='Oda dünyası hazır. Başka oyuncular otomatik katılabilir.';
         friendsPlayersArea.hidden=false;
       } else {
         player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
         friendsPanel.hidden=true;
         startGame();
-        message('Oda sahibi seni onayladı. Birlikte inşa edebilirsiniz!');
+        message('Çevrimiçi dünyaya katıldın. İyi eğlenceler!');
       }
     } else if(multiplayer.isHost) {
-      friendsStatus.textContent='Özel odan hazır. Davet bağlantısını arkadaşlarına gönder.';
+      friendsStatus.textContent='Oda hazır. Başka oyuncular otomatik katılabilir.';
       friendsPlayersArea.hidden=false;
     }
   } else if(event.type==='players') {
@@ -190,7 +190,7 @@ function handleRoomMessage(event:RoomMessage):void {
       player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
       friendsPanel.hidden=true;
       startGame();
-      message('Arkadaşının dünyasına bağlandın. Birlikte inşa edebilirsiniz!');
+      message('Ortak çevrimiçi dünyaya katıldın!');
     }
   } else if(event.type==='block:edit') {
     const block=event.block as BlockRecord|undefined;
@@ -199,13 +199,13 @@ function handleRoomMessage(event:RoomMessage):void {
     }
   } else if(event.type==='room:locked') {
     friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
-    friendsStatus.textContent=event.locked?'Oda kilitlendi. Yeni davetler kabul edilmiyor.':'Oda yeniden davetlere açık.';
+    friendsStatus.textContent=event.locked?'Oda yeni oyunculara kapatıldı.':'Oda yeniden oyuncu kabul ediyor.';
   } else if(event.type==='room:kicked') {
     multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi seni odadan çıkardı.';friendsPanel.hidden=false;
   } else if(event.type==='room:closed') {
     multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda kapandı. Yeniden oynamak için sayfayı yenile.';
   } else if(event.type==='connection:closed'||event.type==='connection:error') {
-    friendsStatus.textContent=typeof event.message==='string'?event.message:'Arkadaş bağlantısı kapandı. Yeni bir davet oluşturabilirsin.';
+    friendsStatus.textContent=typeof event.message==='string'?event.message:'Oda bağlantısı kesildi. Yeniden eşleşmek için sayfayı yenile.';
   } else if(event.type==='error'&&typeof event.message==='string') {
     friendsStatus.textContent=event.message;
   }
@@ -298,7 +298,7 @@ $('#friends-room').addEventListener('click',()=>{
   if(!multiplayer.isConnected) {
     friendsStatus.textContent='Çevrimiçi oda bağlantısı yok. Menüden “Hemen çevrimiçi oyna” düğmesine basarak yeniden eşleşebilirsin.';
   } else if(multiplayer.isHost) {
-    friendsStatus.textContent='Bu odanın kurucususun. Diğer oyuncular aynı genel oyun havuzundan otomatik katılıyor.';
+    friendsStatus.textContent='Bu odanın kurucususun. Diğer oyuncular otomatik olarak katılıyor.';
   } else {
     friendsStatus.textContent='Çevrimiçi odadasın. Aynı odada en fazla dört kişi oynayabilir.';
   }
