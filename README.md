@@ -12,13 +12,16 @@ Little Realms is a browser-first world for building, exploring and playing with 
 - [x] Procedural friendly bunnies and butterflies
 - [x] Pırıltı, a floating guide spirit with nearby dialogue and exploration/gliding hints
 - [x] Eight build materials, including sand, snow and star crystal
-- [x] Basic first-person movement, mouse look and touch joystick/look
-- [x] Hold-to-glide movement after jumping on Windows and iPad
+- [x] Third-person follow camera with mouse/touch orbit controls
+- [x] Wind-cape glide with forward steering and slower descent
 - [x] Block mining, placement and local world save/load
 - [x] JSON world backup import/export
 - [x] PWA shell, service worker, CI and GitHub Pages deployment
-- [x] One-click public quick-play matchmaking with PeerJS
-- [x] Automatic room scanning, four-player rooms and shared player/block state
+- [x] Procedural articulated player characters with walking/jump/glide animation
+- [x] Four distinct character color palettes, assigned uniquely within a room
+- [x] Synthesized ambient wind, movement and discovery sounds with a mute control
+- [x] Invitation-only four-player rooms with a shareable secret-link token
+- [x] Shared player/block state and host kick/lock/close controls
 - [x] Date-gated local celebration scene and automated calendar tests
 - [ ] Two real devices tested across separate home networks
 - [x] Basic horizontal collision against trees and player-built blocks
@@ -32,9 +35,9 @@ Features are only marked complete after implementation and verification.
 
 ## Play
 
-Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/) and choose **Hemen çevrimiçi oyna**. The client automatically joins the first available public quick-play room. Full rooms are skipped. Each room holds up to four players, including its host.
+Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/). Choose **Arkadaşlarınla özel oda aç** to create a room, then copy the invitation link from the player panel and send it to the people you know. Friends open that link and choose **Davet bağlantısıyla katıl**. Each room holds up to four players, including its host.
 
-There are 12 app-specific room slots in the current matchmaking code. That is a theoretical ceiling of 48 players across all rooms, not a guaranteed service capacity. The shared PeerJS Cloud and each room host's browser/network are external practical limits.
+The invitation URL contains a random room ID and secret token. Anyone who receives or is forwarded that link can join, so share it only with the intended friends. The host can lock new joins, remove a guest or close the room.
 
 Choose **Tek başıma oyna** for solo play without connecting to the multiplayer service.
 
@@ -66,13 +69,13 @@ The Pages workflow builds and deploys `dist/` on pushes to `main`. In GitHub, ve
 
 ## Multiplayer, privacy and limits
 
-Quick play uses the free, shared PeerJS Cloud service for signaling. The game does not require a user account, invite code, room setup, Cloudflare account or paid subscription. Gameplay data normally travels directly between browsers over WebRTC; STUN/TURN fallback servers may relay traffic when direct connectivity is not possible.
+The friend-room flow uses the free, shared PeerJS Cloud service for signaling. It does not require accounts, a user-managed server or a paid subscription. Gameplay data normally travels directly between browsers over WebRTC; STUN/TURN fallback servers may relay traffic when direct connectivity is not possible.
 
-Rooms are **public matchmaking pools**, not private friend rooms. Players may meet people they do not know. Display names are selected from a fixed list. There is no text chat, voice chat, direct messaging, friend search or custom profile. Each room has a four-player cap; its browser host can kick players or lock/close the room.
+Rooms are created by one browser and joined with a shareable invitation URL containing a random PeerJS room ID and a secret token. This is **link-based access, not verified friend identity**: anyone who obtains the link can enter until the host locks the room. Share it only with intended friends. Display names are selected from a fixed list. There is no text chat, voice chat, direct messaging, friend search or custom profile. Each room has a four-player cap; its browser host can kick players, lock new joins or close the room.
 
-The first player's browser hosts that room. If the host closes the tab, loses connection or leaves, the room ends and everyone is disconnected. Shared world state is temporary, not a cloud save. PeerJS Cloud is a free shared service, not a dedicated production backend or uptime guarantee. Some restrictive networks may still fail to connect. If matchmaking is unavailable, solo play remains available.
+The first player's browser hosts the room. If the host closes the tab, loses connection or leaves, the room ends and everyone is disconnected. Shared world state is temporary, not a cloud save. PeerJS Cloud is a free shared service, not a dedicated production backend or uptime guarantee. Some restrictive networks may still fail to connect. If online play is unavailable, solo play remains available.
 
-Because public quick play can include strangers, children should use it with appropriate adult supervision. Do not share real names, contact details, school information or location in any online game. There is intentionally no chat feature.
+The game intentionally has no chat or voice communication. Do not share real names, contact details, school information or location in an invitation or other online context. Supervise online play as appropriate.
 
 ## PWA and offline behavior
 
