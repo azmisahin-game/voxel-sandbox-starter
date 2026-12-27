@@ -189,7 +189,8 @@ export class BlockWorld {
 
   castFrom(camera:THREE.Camera):THREE.Intersection<THREE.Object3D>|undefined {
     this.raycaster.setFromCamera(this.center,camera);
-    this.raycaster.far=7;
+    // The third-person camera sits behind the avatar; include that offset plus a useful reach.
+    this.raycaster.far=13.5;
     return this.raycaster.intersectObjects(this.meshes,false)[0];
   }
 

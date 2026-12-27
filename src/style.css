@@ -106,3 +106,6 @@
 .appearance-picker select:focus-visible{outline:3px solid #ffd66e;outline-offset:2px}
 
 @media(max-height:560px){.appearance-picker{margin:-4px 0 8px}.appearance-picker select{min-height:30px}}
+
+.version-tag{align-self:center;margin-left:2px;padding:3px 6px;border-radius:7px;color:#688493;background:rgba(231,243,243,.9);font-size:9px;font-weight:900;letter-spacing:.04em}@media(max-width:540px){.version-tag{font-size:8px;padding:2px 4px}}
+.touch-action{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
