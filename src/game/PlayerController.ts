@@ -65,13 +65,21 @@ export class PlayerController {
         if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock?.();
         return;
       }
+      if (this.lookPointer !== null) return;
+      event.preventDefault();
       this.lookPointer = event.pointerId;
       this.lastTouchX = event.clientX;
       this.lastTouchY = event.clientY;
-      this.canvas.setPointerCapture(event.pointerId);
+      try {
+        this.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Some Android WebViews can cancel a pointer before capture is applied.
+        this.lookPointer = null;
+      }
     });
     this.canvas.addEventListener('pointermove', event => {
       if (event.pointerId !== this.lookPointer || event.pointerType === 'mouse') return;
+      event.preventDefault();
       const dx = event.clientX - this.lastTouchX;
       const dy = event.clientY - this.lastTouchY;
       this.lastTouchX = event.clientX;
@@ -86,6 +94,7 @@ export class PlayerController {
     };
     this.canvas.addEventListener('pointerup', release);
     this.canvas.addEventListener('pointercancel', release);
+    this.canvas.addEventListener('lostpointercapture', release);
   }
 
   setPaused(paused: boolean): void {
