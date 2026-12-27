@@ -57,7 +57,7 @@ export class StarShardHunt {
         player.y-group.position.y,
         player.z-group.position.z,
       );
-      if(distance<1.65&&!this.pending.has(id)&&!this.collected.has(id)) {
+      if(!this.collected.has(id)&&distance<1.65&&!this.pending.has(id)) {
         this.pending.add(id);
         onCollect(id as StarShardId);
       }
@@ -69,11 +69,14 @@ export class StarShardHunt {
     this.collected.add(id);
     this.pending.delete(id);
     const group=this.shards.get(id);
-    if(group) {
-      this.scene.remove(group);
-      this.shards.delete(id);
-    }
+    if(group) group.visible=false;
     return true;
+  }
+
+  reset():void {
+    this.collected.clear();
+    this.pending.clear();
+    for(const group of this.shards.values()) group.visible=true;
   }
 
   clearPending():void {
