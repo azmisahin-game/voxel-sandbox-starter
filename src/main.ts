@@ -4,6 +4,7 @@ import { BlockWorld } from './game/BlockWorld';
 import { FriendlyCreatures } from './game/creatures';
 import { BirthdayFestival } from './game/birthdayFestival';
 import { StarShardHunt, type StarShardId } from './game/starShards';
+import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
@@ -32,6 +33,10 @@ const friendsLock=$('#friends-lock') as HTMLButtonElement;
 const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
 const questHud=$('#quest-hud');
 const questProgress=$('#quest-progress');
+const guideTalk=$('#guide-talk') as HTMLButtonElement;
+const guideDialog=$('#guide-dialog');
+const guideDialogText=$('#guide-dialog-text');
+const guideDialogClose=$('#guide-dialog-close') as HTMLButtonElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -85,6 +90,7 @@ const world=new BlockWorld(scene);
 const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
 const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z));
 const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z));
+const guideSpirit=new GuideSpirit(scene,(x,z)=>world.surfaceHeight(x,z));
 const player=new PlayerController(
   camera,
   renderer.domElement,
@@ -260,6 +266,19 @@ function saveSoloShardProgress():void {
 function updateQuestProgress():void {
   questProgress.textContent=`${starShardHunt.collectedCount}/${starShardHunt.totalCount}`;
 }
+function speakToGuide():void {
+  guideDialogText.textContent=guideSpirit.nextDialogueLine();
+  guideDialog.hidden=false;
+  guideTalk.hidden=true;
+}
+guideTalk.addEventListener('click',speakToGuide);
+guideDialogClose.addEventListener('click',()=>{guideDialog.hidden=true;});
+window.addEventListener('keydown',event=>{
+  if(event.key.toLowerCase()==='f'&&!guideTalk.hidden&&!guideDialog.hidden===false) {
+    event.preventDefault();
+    speakToGuide();
+  }
+});
 function collectStarShard(id:StarShardId):void {
   if(multiplayer.isConnected) {
     multiplayer.collectShard(id);
@@ -368,7 +387,7 @@ function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
   multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;
   active=false; document.exitPointerLock?.();
-  startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true; questHud.hidden=true;
+  startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true; questHud.hidden=true; guideTalk.hidden=true; guideDialog.hidden=true;
 }
 function breakBlock():void {
   const broken=world.breakTargetRecord(camera);
@@ -533,7 +552,11 @@ renderer.setAnimationLoop(now=>{
   world.update(worldTime);
   creatures.update(worldTime);
   birthdayFestival.update(worldTime);
-  if(active) starShardHunt.update(worldTime,player.snapshot(),collectStarShard);
+  guideSpirit.update(worldTime);
+  if(active) {
+    starShardHunt.update(worldTime,player.snapshot(),collectStarShard);
+    if(guideDialog.hidden) guideTalk.hidden=!guideSpirit.isNearby(player.snapshot());
+  }
 
   for(const cloud of clouds) {
     cloud.group.position.x+=cloud.speed*dt;
