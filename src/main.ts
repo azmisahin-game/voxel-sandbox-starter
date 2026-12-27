@@ -498,11 +498,6 @@ async function toggleFullscreen():Promise<void> {
   }
   try {
     await appRoot.requestFullscreen({navigationUI:'hide'});
-    if(coarseInput&&screen.orientation&&typeof screen.orientation.lock==='function') {
-      try { await screen.orientation.lock('landscape'); } catch {
-        // Orientation locking is optional and may be restricted by the browser.
-      }
-    }
   } catch {
     message('Tam ekran açılamadı. Tarayıcı menüsünden tam ekranı veya Ana Ekrana Ekle seçeneğini kullan.');
   }
