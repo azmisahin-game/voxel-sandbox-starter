@@ -10,11 +10,13 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Let an active deployment finish; newer pushes wait instead of interrupting it.
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -42,6 +44,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build
     permissions:
       pages: write
