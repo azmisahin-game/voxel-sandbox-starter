@@ -49,6 +49,16 @@ export class CharacterAvatar {
   private readonly leftWing: THREE.Mesh;
   private readonly rightWing: THREE.Mesh;
   private baseY = 0;
+  private currentPaletteIndex = 0;
+  private currentHairStyle = 0;
+
+  get paletteIndex(): number {
+    return this.currentPaletteIndex;
+  }
+
+  get hairStyleIndex(): number {
+    return this.currentHairStyle;
+  }
 
   constructor(scene: THREE.Scene, paletteIndex = 0) {
     this.materials.push(
@@ -188,7 +198,9 @@ export class CharacterAvatar {
   }
 
   setPaletteIndex(index: number): void {
-    const palette = PALETTES[((index % PALETTES.length) + PALETTES.length) % PALETTES.length]!;
+    const selected = ((Math.trunc(index) % PALETTES.length) + PALETTES.length) % PALETTES.length;
+    this.currentPaletteIndex = selected;
+    const palette = PALETTES[selected]!;
     this.coatMaterial.color.setHex(palette.coat);
     this.trimMaterial.color.setHex(palette.trim);
     this.capeMaterial.color.setHex(palette.cape);
@@ -200,6 +212,7 @@ export class CharacterAvatar {
   setHairStyle(index: number): void {
     const selected = ((Math.trunc(index) % this.hairStyleGroups.length) + this.hairStyleGroups.length)
       % this.hairStyleGroups.length;
+    this.currentHairStyle = selected;
     this.hairStyleGroups.forEach((group, style) => {
       group.visible = style === selected;
     });
