@@ -11,4 +11,7 @@ All notable project changes will be recorded here.
 - Local world save/load and JSON backup import/export.
 - PWA shell, GitHub Actions CI and GitHub Pages deployment workflow.
 - Initial automated tests and device test plan.
-- Documented a child-safe friends-only multiplayer direction using private rooms, invite validation and host approval; no multiplayer server is deployed yet.
+- Added a private-room Cloudflare Worker using SQLite-backed Durable Objects on the free-tier path.
+- Added invite-token hashing/expiry, one-use connection tickets, host approval, room controls, shared block edits and basic player presence.
+- Added client UI for creating private rooms and joining invitation links; online play remains unavailable until the Worker is deployed and verified.
+- Documented no-cost deployment, quota limits, room-data retention and outstanding device/security tests.
