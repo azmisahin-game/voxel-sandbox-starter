@@ -22,9 +22,9 @@
       <h1 id="game-title">Little <span>Realms</span></h1>
       <p class="intro">Hayal et, keşfet ve kendi dünyanı blok blok inşa et.</p>
       <div class="feature-row"><span>🌿 Keşfet</span><span>🧱 İnşa et</span><span>✨ Hayal et</span></div>
-      <button id="start-creative" class="primary-button" type="button">Dünyama gir</button>
-      <button id="join-invite" class="secondary-button" type="button" hidden>Davet bağlantısıyla katıl</button>
-      <p class="small-note">Bu başlangıç sürümü Creative önizlemesidir. Kayıtlar bu cihazda saklanır.</p>
+      <button id="start-creative" class="primary-button" type="button">Hemen çevrimiçi oyna</button>
+      <button id="start-solo" class="secondary-button" type="button">Tek başıma oyna</button>
+      <p class="small-note">Çevrimiçi hızlı oyunda 4 kişilik açık odalara otomatik katılırsın. Tanımadığın oyuncularla karşılaşabilirsin; sohbet ve ses yok. Solo kayıtların bu cihazda saklanır.</p>
       <div class="start-footer">
         <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
         <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
@@ -32,29 +32,11 @@
     </section>
     <section id="friends-panel" class="floating-panel friends-panel" hidden aria-labelledby="friends-title">
       <button class="panel-close" data-close="friends-panel" aria-label="Kapat" type="button">×</button>
-      <h2 id="friends-title">Arkadaşlarınla oyna</h2>
-      <p id="friends-status" class="friends-status">Sadece davet ettiğin kişiler katılabilir. Oda en fazla dört kişiliktir.</p>
-      <button id="friends-create" class="primary-button" type="button">Özel oda oluştur</button>
-      <button id="friends-resume" class="secondary-button" type="button" hidden>Önceki özel dünyama dön</button>
-      <div id="friends-invite-area" class="friends-invite-area" hidden>
-        <label for="friends-invite-link">Arkadaşlarına göndereceğin özel davet bağlantısı</label>
-        <input id="friends-invite-link" class="invite-link-input" type="text" readonly />
-        <button id="friends-copy-link" class="secondary-button" type="button">Bağlantıyı kopyala</button>
-      </div>
-      <div id="friends-answer-area" class="friends-invite-area" hidden>
-        <label for="friends-answer-code">Bu katılım kodunu oda sahibine gönder</label>
-        <textarea id="friends-answer-code" class="invite-code-textarea" readonly></textarea>
-        <button id="friends-copy-answer" class="secondary-button" type="button">Katılım kodunu kopyala</button>
-      </div>
-      <div id="friends-host-answer-area" class="friends-invite-area" hidden>
-        <label for="friends-host-answer">Arkadaşının gönderdiği katılım kodunu buraya yapıştır</label>
-        <textarea id="friends-host-answer" class="invite-code-textarea" placeholder="Katılım kodunu buraya yapıştır"></textarea>
-        <button id="friends-accept-answer" class="secondary-button" type="button">Arkadaşımı odaya bağla</button>
-      </div>
+      <h2 id="friends-title">Çevrimiçi oyuncular</h2>
+      <p id="friends-status" class="friends-status">Aynı çevrimiçi oyun havuzundan en fazla dört kişi otomatik eşleşir.</p>
       <div id="friends-players-area" class="friends-players-area" hidden>
-        <h3>Oyuncular</h3>
+        <h3>Bu odadaki oyuncular</h3>
         <ul id="friends-player-list"></ul>
-        <button id="friends-new-invite" class="secondary-button" type="button" hidden>Yeni davet bağlantısı oluştur</button>
         <div class="friends-actions">
           <button id="friends-lock" class="secondary-button" type="button">Odayı kilitle</button>
           <button id="friends-close-room" class="danger-button" type="button">Odayı kapat</button>
