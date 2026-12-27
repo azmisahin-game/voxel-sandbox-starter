@@ -26,8 +26,9 @@ The solo client and multiplayer room service are separate deployable parts:
 2. **Room service:** Cloudflare Workers routes requests to one SQLite-backed Durable Object per private room. WebSockets use the Hibernation API.
 3. **Authorization:** a private room ID is not a password. The service checks a hashed invitation token, then issues a one-time, short-lived connection ticket. Every guest remains pending until the owner approves them.
 4. **Shared state:** the Durable Object validates bounded player movement, validates block type/coordinates and rate-limits block edits. Accepted block edits are persisted and broadcast to approved players.
-5. **Retention:** active room data expires after seven days; a room explicitly closed by its owner is deleted after a 24-hour grace period.
-6. **Offline boundary:** solo worlds remain in IndexedDB and can be exported/imported as JSON. The shared room snapshot is separate.
+5. **Retention:** room data expires after 30 days without activity; a room explicitly closed by its owner is deleted after a 24-hour grace period.
+6. **Host resume:** a same-device host resume key is stored in local browser storage; guest automatic reconnect remains future work.
+7. **Offline boundary:** solo worlds remain in IndexedDB and can be exported/imported as JSON. The shared room snapshot is separate.
 
 The implementation is in server/src/index.js, wrangler.jsonc, and src/game/multiplayer.ts. The no-cost deployment steps and finite free-tier limits are documented in FREE-MULTIPLAYER-SETUP.md. The code is present, but the Worker is not yet deployed to the owner's account and real iPad/Windows multiplayer testing remains outstanding.
 
