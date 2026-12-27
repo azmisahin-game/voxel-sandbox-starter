@@ -493,7 +493,6 @@ export class MultiplayerClient {
 
   sendMove(position: PlayerPosition): void {
     if (this.host) {
-      this.hostPosition = position;
       const hostPlayer = this.players.get(this.playerId);
       if (hostPlayer) hostPlayer.position = position;
       this.publishPlayers();
