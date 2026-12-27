@@ -197,7 +197,7 @@ export class Room extends DurableObject {
         return json(request, this.env, { error: "Davet bağlantısı geçersiz veya süresi dolmuş." }, 403);
       }
       const count = Object.values(room.players).filter((player) =>
-        player.status === "pending" || player.status === "approved"
+        player.status === "pending" || player.status === "approved" || player.status === "disconnected"
       ).length;
       if (count >= MAX_PLAYERS) return json(request, this.env, { error: "Oda dolu." }, 409);
       invite.usesRemaining -= 1;
@@ -399,6 +399,13 @@ export class Room extends DurableObject {
     if (!block || !Number.isInteger(block.x) || !Number.isInteger(block.y)
       || !Number.isInteger(block.z) || Math.abs(block.x) > 15
       || Math.abs(block.z) > 15 || block.y < -4 || block.y > 30) return;
+
+    const playerPosition = attachment.lastPosition;
+    if (playerPosition && Math.hypot(
+      block.x - playerPosition.x,
+      block.y - playerPosition.y,
+      block.z - playerPosition.z,
+    ) > 8.5) return;
 
     const key = blockKey(block);
     const index = room.blocks.findIndex((item) => blockKey(item) === key);
