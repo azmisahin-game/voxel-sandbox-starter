@@ -21,8 +21,11 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] Procedural bunnies and butterflies
 - [x] Selective material-batch rebuild for faster block edits
 - [x] Eight-slot hotbar layout on small screens
+- [x] First horizontal collision layer for trees and placed blocks
+- [x] Five collectible star shards across the biomes
+- [x] Shared multiplayer shard discoveries and local solo quest progress
 - [ ] Chunk streaming beyond the starter island
-- [ ] Reliable collision and block targeting around player-built structures
+- [ ] Full capsule collision, terrain step handling and reliable block targeting around player-built structures
 - [ ] Inventory stacks, persistent hotbar state and named local save slots
 - [ ] Doors, lights, stairs and decorative building pieces
 - [ ] Physical iPad/Windows performance and interaction test
@@ -44,7 +47,8 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 
 ## v0.4.0 — exploration and character identity
 
-- [ ] Collectible star fragments and short guided quests
+- [x] Five collectible star fragments with a shared/local discovery counter
+- [ ] Short guided quests and a friendly guide NPC
 - [ ] Friendly guide NPC with a small story
 - [ ] Player outfit/color customization
 - [ ] More animals and simple interactions
