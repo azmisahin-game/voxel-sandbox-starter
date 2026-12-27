@@ -40,7 +40,9 @@ export class BlockWorld {
     this.water.position.y=-0.43;
     this.scene.add(this.water);
 
-    const outlineGeometry=new THREE.EdgesGeometry(new THREE.BoxGeometry(1.035,1.035,1.035));
+    const outlineBox=new THREE.BoxGeometry(1.035,1.035,1.035);
+    const outlineGeometry=new THREE.EdgesGeometry(outlineBox);
+    outlineBox.dispose();
     const outlineMaterial=new THREE.LineBasicMaterial({color:0xffd66e,transparent:true,opacity:0.98,depthTest:true});
     this.targetOutline=new THREE.LineSegments(outlineGeometry,outlineMaterial);
     this.targetOutline.visible=false;
@@ -219,10 +221,6 @@ export class BlockWorld {
       if(overlapsHorizontally&&overlapsVertically) return false;
     }
     return true;
-  }
-
-  canPlaceBlockAt(x:number,y:number,z:number,playerPosition?:{x:number;y:number;z:number}):boolean {
-    return this.isValidPlacement({x,y,z,type:'grass'},playerPosition);
   }
 
   canPlaceBlockAt(x:number,y:number,z:number,playerPosition?:{x:number;y:number;z:number}):boolean {
