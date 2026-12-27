@@ -41,6 +41,16 @@
         <input id="friends-invite-link" class="invite-link-input" type="text" readonly />
         <button id="friends-copy-link" class="secondary-button" type="button">Bağlantıyı kopyala</button>
       </div>
+      <div id="friends-answer-area" class="friends-invite-area" hidden>
+        <label for="friends-answer-code">Bu katılım kodunu oda sahibine gönder</label>
+        <textarea id="friends-answer-code" class="invite-code-textarea" readonly></textarea>
+        <button id="friends-copy-answer" class="secondary-button" type="button">Katılım kodunu kopyala</button>
+      </div>
+      <div id="friends-host-answer-area" class="friends-invite-area" hidden>
+        <label for="friends-host-answer">Arkadaşının gönderdiği katılım kodunu buraya yapıştır</label>
+        <textarea id="friends-host-answer" class="invite-code-textarea" placeholder="Katılım kodunu buraya yapıştır"></textarea>
+        <button id="friends-accept-answer" class="secondary-button" type="button">Arkadaşımı odaya bağla</button>
+      </div>
       <div id="friends-players-area" class="friends-players-area" hidden>
         <h3>Oyuncular</h3>
         <ul id="friends-player-list"></ul>
