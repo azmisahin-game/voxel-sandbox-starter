@@ -755,7 +755,7 @@ function updateJoystick(event:PointerEvent):void {
   const x=dx*scale,y=dy*scale;knob.style.transform=`translate(${x}px,${y}px)`;player.setJoystick(x/max,-y/max);
 }
 joystick.addEventListener('pointerdown',event=>{event.preventDefault();joystickPointer=event.pointerId;try { joystick.setPointerCapture(event.pointerId); } catch { /* Window pointer events keep the stick responsive. */ }updateJoystick(event);});
-joystick.addEventListener('pointermove',event=>{if(event.pointerId===joystickPointer)updateJoystick(event);});
+window.addEventListener('pointermove',event=>{if(event.pointerId===joystickPointer)updateJoystick(event);});
 const releaseJoystick=(event:PointerEvent)=>{
   if(event.pointerId!==joystickPointer)return;
   joystickPointer=null;player.setJoystick(0,0);knob.style.transform='translate(0,0)';
