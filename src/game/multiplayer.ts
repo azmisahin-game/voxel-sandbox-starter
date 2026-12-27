@@ -43,6 +43,38 @@ type JoinRoomResponse = {
 };
 
 const API_BASE = (import.meta.env.VITE_MULTIPLAYER_URL || "").trim().replace(/\/+$/, "");
+const SAVED_HOST_ROOM_KEY = "little-realms:private-host-room:v1";
+type SavedHostRoom = { roomId: string; hostSecret: string };
+
+function readSavedHostRoom(): SavedHostRoom | null {
+  try {
+    const raw = localStorage.getItem(SAVED_HOST_ROOM_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const value = parsed as Partial<SavedHostRoom>;
+    if (typeof value.roomId !== "string" || !/^[a-f0-9]{32}$/.test(value.roomId)
+      || typeof value.hostSecret !== "string" || !/^[A-Za-z0-9_-]{40,80}$/.test(value.hostSecret)) {
+      return null;
+    }
+    return { roomId: value.roomId, hostSecret: value.hostSecret };
+  } catch {
+    return null;
+  }
+}
+
+function storeHostRoom(value: SavedHostRoom): void {
+  try { localStorage.setItem(SAVED_HOST_ROOM_KEY, JSON.stringify(value)); }
+  catch { /* The room still works for this tab; resuming may not be available. */ }
+}
+
+function clearStoredHostRoom(): void {
+  try { localStorage.removeItem(SAVED_HOST_ROOM_KEY); } catch { /* Storage may be blocked. */ }
+}
+
+export function hasSavedHostRoom(): boolean {
+  return readSavedHostRoom() !== null;
+}
 
 async function requestJson<T>(
   path: string,
@@ -143,15 +175,8 @@ export class MultiplayerClient {
     this.roomId = created.roomId;
     this.hostSecret = created.hostSecret;
     this.host = true;
+    storeHostRoom({ roomId: this.roomId, hostSecret: this.hostSecret });
 
-    const invite = await requestJson<{ inviteToken: string }>(
-      "/api/rooms/" + this.roomId + "/invite",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer " + this.hostSecret },
-        body: "{}",
-      },
-    );
     const joined = await requestJson<JoinRoomResponse>(
       "/api/rooms/" + this.roomId + "/join",
       {
@@ -164,7 +189,43 @@ export class MultiplayerClient {
     );
     this.playerId = joined.playerId;
     this.connect(joined.connectionTicket);
+    return this.createInviteLink();
+  }
 
+  async resumeHostRoom(displayName: string): Promise<string> {
+    const saved = readSavedHostRoom();
+    if (!saved) throw new Error("Bu cihazda devam ettirilecek özel oda bulunamadı.");
+    this.reset();
+    this.roomId = saved.roomId;
+    this.hostSecret = saved.hostSecret;
+    this.host = true;
+    const joined = await requestJson<JoinRoomResponse>(
+      "/api/rooms/" + this.roomId + "/join",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          hostSecret: this.hostSecret,
+          displayName,
+        }),
+      },
+    );
+    this.playerId = joined.playerId;
+    this.connect(joined.connectionTicket);
+    return this.createInviteLink();
+  }
+
+  async createInviteLink(): Promise<string> {
+    if (!this.host || !this.roomId || !this.hostSecret) {
+      throw new Error("Davet oluşturmak için oda sahibi olmalısın.");
+    }
+    const invite = await requestJson<{ inviteToken: string }>(
+      "/api/rooms/" + this.roomId + "/invite",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + this.hostSecret },
+        body: "{}",
+      },
+    );
     const link = new URL(window.location.href);
     link.hash = new URLSearchParams({
       room: this.roomId,
@@ -250,6 +311,7 @@ export class MultiplayerClient {
 
   closeRoom(): void {
     this.send({ type: "room:close" });
+    clearStoredHostRoom();
   }
 
   private send(value: object): void {
