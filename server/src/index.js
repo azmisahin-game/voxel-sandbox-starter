@@ -417,7 +417,7 @@ export class Room extends DurableObject {
       || Math.abs(block.z) > 15 || block.y < -4 || block.y > 30) return;
 
     const playerPosition = attachment.lastPosition;
-    if (playerPosition && Math.hypot(
+    if (!playerPosition || Math.hypot(
       block.x - playerPosition.x,
       block.y - playerPosition.y,
       block.z - playerPosition.z,
