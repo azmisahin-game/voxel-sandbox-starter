@@ -221,6 +221,10 @@ export class BlockWorld {
     return true;
   }
 
+  canPlaceBlockAt(x:number,y:number,z:number,playerPosition?:{x:number;y:number;z:number}):boolean {
+    return this.isValidPlacement({x,y,z,type:'grass'},playerPosition);
+  }
+
   /** Keeps a visible target and a validity-colored ghost block under the crosshair. */
   updateInteractionPreview(camera:THREE.Camera,type:BlockType,playerPosition:{x:number;y:number;z:number}):void {
     const hit=this.castFrom(camera);
