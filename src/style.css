@@ -35,3 +35,6 @@
 .friends-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .friends-actions .secondary-button,.friends-actions .danger-button{margin:0}
 @media(max-width:540px){.friends-panel{padding:23px 18px}.friends-actions{grid-template-columns:1fr 1fr}}
+
+.invite-code-textarea{display:block;width:100%;min-height:116px;max-height:190px;resize:vertical;padding:10px;border:1px solid #cbdfe3;border-radius:10px;color:#315d74;background:#fff;font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:text;overflow-wrap:anywhere}
+.friends-invite-area textarea::placeholder{color:#9aafb6}
