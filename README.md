@@ -19,7 +19,8 @@ Little Realms is a browser-first world for building, exploring and playing with 
 - [x] Automatic room scanning, four-player rooms and shared player/block state
 - [x] Date-gated local celebration scene and automated calendar tests
 - [ ] Two real devices tested across separate home networks
-- [ ] Collision, reliable block targeting, inventory stacks and named save slots
+- [x] Basic horizontal collision against trees and player-built blocks
+- [ ] More complete collision, robust block targeting, inventory stacks and named save slots
 - [ ] Collectible quests, friendly guide NPC, player cosmetics and more wildlife
 - [ ] Survival, crafting, weather and richer multiplayer persistence
 - [ ] Physical iPad/PWA/offline acceptance testing
