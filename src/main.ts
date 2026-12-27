@@ -54,14 +54,16 @@ const artClearButton=$('#art-clear') as HTMLButtonElement;
 const outfitSelect=$('#appearance-outfit') as HTMLSelectElement;
 const hairSelect=$('#appearance-hair') as HTMLSelectElement;
 
+const coarseInput=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+const renderPixelRatio=coarseInput?1.15:1.6;
 let renderer:THREE.WebGLRenderer;
 try {
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer=new THREE.WebGLRenderer({antialias:!coarseInput,alpha:false,powerPreference:'high-performance'});
 } catch {
   stage.innerHTML='<div class="graphics-error"><h2>3D desteği bulunamadı</h2><p>Bu tarayıcı WebGL 2 desteği sunmuyor. Lütfen iPadOS Safari veya güncel Chrome / Edge kullan.</p></div>';
   throw new Error('WebGL 2 renderer could not be initialized.');
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderPixelRatio));
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -480,7 +482,7 @@ async function saveCurrentWorld(quiet=false):Promise<void> {
 }
 function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
-  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+  const touch=coarseInput;
   touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
   message(touch?'Sol joystick ile yürü, ekranda sürükleyerek bak.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür.');
 }
@@ -672,7 +674,7 @@ const stopTouchMining=()=>{
 touchBreak.addEventListener('pointerdown',event=>{
   event.preventDefault();
   try { touchBreak.setPointerCapture(event.pointerId); } catch {
-    // The press may be cancelled by the browser while changing app focus.
+    // Global pointer listeners keep the action lifecycle reliable.
   }
   breakBlock();
   stopTouchMining();
@@ -681,6 +683,8 @@ touchBreak.addEventListener('pointerdown',event=>{
 touchBreak.addEventListener('pointerup',stopTouchMining);
 touchBreak.addEventListener('pointercancel',stopTouchMining);
 touchBreak.addEventListener('lostpointercapture',stopTouchMining);
+window.addEventListener('pointerup',stopTouchMining);
+window.addEventListener('pointercancel',stopTouchMining);
 $('#touch-place').addEventListener('pointerdown',event=>{
   event.preventDefault();
   placeBlock();
@@ -690,7 +694,9 @@ let glidePointer:number|null=null;
 touchJump.addEventListener('pointerdown',event=>{
   event.preventDefault();
   glidePointer=event.pointerId;
-  touchJump.setPointerCapture(event.pointerId);
+  try { touchJump.setPointerCapture(event.pointerId); } catch {
+    // Window pointer listeners handle release if capture is unavailable.
+  }
   player.requestJump();
   player.setGlideHeld(true);
 });
@@ -701,6 +707,9 @@ const releaseGlide=(event:PointerEvent)=>{
 };
 touchJump.addEventListener('pointerup',releaseGlide);
 touchJump.addEventListener('pointercancel',releaseGlide);
+touchJump.addEventListener('lostpointercapture',releaseGlide);
+window.addEventListener('pointerup',releaseGlide);
+window.addEventListener('pointercancel',releaseGlide);
 
 copyInviteButton.addEventListener('click',async()=>{
   if(!friendsInviteLink.value) return;
@@ -748,14 +757,28 @@ function updateJoystick(event:PointerEvent):void {
   const max=rect.width*0.29;const length=Math.hypot(dx,dy);const scale=length>max?max/length:1;
   const x=dx*scale,y=dy*scale;knob.style.transform=`translate(${x}px,${y}px)`;player.setJoystick(x/max,-y/max);
 }
-joystick.addEventListener('pointerdown',event=>{event.preventDefault();joystickPointer=event.pointerId;joystick.setPointerCapture(event.pointerId);updateJoystick(event);});
-joystick.addEventListener('pointermove',event=>{if(event.pointerId===joystickPointer)updateJoystick(event);});
+joystick.addEventListener('pointerdown',event=>{event.preventDefault();joystickPointer=event.pointerId;try { joystick.setPointerCapture(event.pointerId); } catch {
+  // Global pointer tracking is used when pointer capture is unavailable.
+}updateJoystick(event);});
+window.addEventListener('pointermove',event=>{if(event.pointerId===joystickPointer)updateJoystick(event);});
 const releaseJoystick=(event:PointerEvent)=>{
   if(event.pointerId!==joystickPointer)return;
   joystickPointer=null;player.setJoystick(0,0);knob.style.transform='translate(0,0)';
 };
 joystick.addEventListener('pointerup',releaseJoystick);
 joystick.addEventListener('pointercancel',releaseJoystick);
+window.addEventListener('pointerup',releaseJoystick);
+window.addEventListener('pointercancel',releaseJoystick);
+const resetTouchInput=()=>{
+  stopTouchMining();
+  glidePointer=null;
+  player.setGlideHeld(false);
+  joystickPointer=null;
+  player.setJoystick(0,0);
+  knob.style.transform='translate(0,0)';
+};
+window.addEventListener('blur',resetTouchInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouchInput();});
 
 renderer.domElement.addEventListener('contextmenu',event=>event.preventDefault());
 renderer.domElement.addEventListener('mousedown',event=>{
