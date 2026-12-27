@@ -241,6 +241,22 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
   friendsCloseRoom.hidden=!multiplayer.isHost;
   friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
 }
+const SOLO_SHARD_PROGRESS_KEY='little-realms-solo-stars-v1';
+function loadSoloShardProgress():void {
+  try {
+    const value:unknown=JSON.parse(localStorage.getItem(SOLO_SHARD_PROGRESS_KEY)??'[]');
+    if(Array.isArray(value)) for(const id of value) if(typeof id==='string') starShardHunt.applyCollected(id);
+  } catch {
+    // Local quest progress is an optional convenience; the world remains playable if storage is unavailable.
+  }
+}
+function saveSoloShardProgress():void {
+  try {
+    localStorage.setItem(SOLO_SHARD_PROGRESS_KEY,JSON.stringify(starShardHunt.collectedIds));
+  } catch {
+    // Storage can be full or disabled on private browsing sessions.
+  }
+}
 function updateQuestProgress():void {
   questProgress.textContent=`${starShardHunt.collectedCount}/${starShardHunt.totalCount}`;
 }
@@ -248,6 +264,7 @@ function collectStarShard(id:StarShardId):void {
   if(multiplayer.isConnected) {
     multiplayer.collectShard(id);
   } else if(starShardHunt.applyCollected(id)) {
+    saveSoloShardProgress();
     updateQuestProgress();
     message('Yıldız kristalini buldun!');
   }
@@ -385,11 +402,14 @@ $('#start-creative').addEventListener('click',()=>{
     })
     .catch(error=>{
       friendsStatus.textContent=error instanceof Error?error.message:'Çevrimiçi eşleşme kurulamadı.';
+      loadSoloShardProgress();
+      updateQuestProgress();
       message('Şimdilik tek kişilik dünyada oynuyorsun.');
     });
 });
 $('#start-solo').addEventListener('click',()=>{
   starShardHunt.reset();
+  loadSoloShardProgress();
   updateQuestProgress();
   startGame();
 });
