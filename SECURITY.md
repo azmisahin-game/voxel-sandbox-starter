@@ -6,25 +6,27 @@ Please report security issues privately to the repository maintainers rather tha
 
 The solo game stores world data locally. Imported world files are untrusted input and must be validated and size-limited before use.
 
-## Direct multiplayer
+## Public quick play
 
-The friends mode uses browser WebRTC data channels. It does not contact an application room server, signaling server, STUN service or TURN relay.
+The game uses PeerJS Cloud for free signaling and WebRTC data channels for gameplay. Rooms are public quick-play rooms, each with up to four people.
 
-Current controls:
-- WebRTC data channels use the browser's DTLS encryption.
-- Invite offers and answer codes are temporary connection descriptions; do not post them publicly.
-- The host approves each guest before allowing movement or block edits.
-- Display names come from a fixed allow-list.
-- The room is limited to four players.
-- The host validates basic world bounds, movement rate/distance and block edit bounds before relaying guest actions.
-- There is no public room directory, random matchmaking, chat, voice or direct messaging.
-- The room exists in the host browser's memory; closing or refreshing the host tab ends it.
+Current safeguards:
+- No player accounts, email, contact details or location requests.
+- Display names are selected from a fixed allow-list.
+- No text chat, voice chat, direct messaging or free-form profile fields.
+- Room host can kick guests and lock/close the room.
+- The host browser bounds movement, checks block types/coordinates and rate-limits guest block edits.
+- Basic message type and payload-size validation.
+- WebRTC data channels use DTLS encryption.
+- No ads, behavioral analytics or third-party tracking code is included.
 
 Known limitations:
-- This is a trusted-friends prototype, not a secure authoritative public game server. The host is a browser client and a technically skilled participant could modify their own client.
-- Direct connectivity is intended for the same Wi-Fi network. Guest Wi-Fi isolation, VPNs, router rules and browser behavior may prevent a connection.
-- Cross-Internet play is not guaranteed and deliberately has no STUN/TURN fallback.
-- Automatic reconnect, reconnect after refresh, large-world chunk transfer and physical-device security testing are not complete.
-- Host approval reduces accidental entry but cannot verify a real-world identity.
+- Public rooms can include strangers; host approval is not part of the quick-play flow.
+- The host is a browser client, not a secure authoritative server. A determined player can modify their own client.
+- The host tab owns the room. Closing the tab or losing the host connection ends the room and drops guests.
+- PeerJS Cloud and public STUN/TURN endpoints are shared third-party infrastructure. Their availability and connectivity are not guaranteed.
+- Some restrictive networks, VPNs or symmetric NAT configurations may still prevent peer-to-peer or TURN connectivity.
+- The shared room world is temporary and is not a cloud save.
+- Automatic host migration, reconnect after room-host loss, and dedicated abuse moderation are not implemented.
 
-Never commit API keys, service credentials, invite links or connection codes. Do not add ads, trackers, public chat, stranger matchmaking or external networking providers without an explicit product decision.
+Do not use public quick play to share personal details. Children should use the online mode with appropriate adult supervision. Never add chat, voice, user-generated display names, public profiles, analytics, or account collection without explicit review.
