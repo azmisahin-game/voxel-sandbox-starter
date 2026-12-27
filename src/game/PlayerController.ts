@@ -14,6 +14,7 @@ export class PlayerController {
   private glideHeld = false;
   private gliding = false;
   private moving = false;
+  private paused = false;
   private lookPointer: number | null = null;
   private lastTouchX = 0;
   private lastTouchY = 0;
@@ -40,6 +41,7 @@ export class PlayerController {
 
   private bindEvents(): void {
     window.addEventListener('keydown', event => {
+      if (this.paused) return;
       const key = event.key.toLowerCase();
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) event.preventDefault();
       this.keys.add(key);
@@ -51,13 +53,14 @@ export class PlayerController {
       this.glideHeld = false;
     });
     document.addEventListener('mousemove', event => {
-      if (document.pointerLockElement !== this.canvas) return;
+      if (this.paused || document.pointerLockElement !== this.canvas) return;
       this.yaw -= event.movementX * 0.0022;
       this.pitch -= event.movementY * 0.0022;
       this.clampPitch();
       this.syncCamera();
     });
     this.canvas.addEventListener('pointerdown', event => {
+      if (this.paused) return;
       if (event.pointerType === 'mouse') {
         if (document.pointerLockElement !== this.canvas) void this.canvas.requestPointerLock?.();
         return;
@@ -85,6 +88,17 @@ export class PlayerController {
     this.canvas.addEventListener('pointercancel', release);
   }
 
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (paused) {
+      this.keys.clear();
+      this.moveX = 0;
+      this.moveY = 0;
+      this.glideHeld = false;
+      this.moving = false;
+    }
+  }
+
   setJoystick(x: number, y: number): void {
     this.moveX = THREE.MathUtils.clamp(x, -1, 1);
     this.moveY = THREE.MathUtils.clamp(y, -1, 1);
@@ -105,6 +119,7 @@ export class PlayerController {
   }
 
   update(deltaSeconds: number): void {
+    if (this.paused) return;
     const dt = Math.min(deltaSeconds, 0.05);
     const forward = Math.max(
       -1,
