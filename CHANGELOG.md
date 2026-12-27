@@ -2,6 +2,16 @@
 
 All notable project changes will be recorded here.
 
+## [0.4.0] - Unreleased
+
+- Added a twelve-material building palette with brick, marble, transparent glass and emissive glowstone.
+- Reworked the hotbar into a two-row, six-column layout for small screens.
+- Added a collaborative drawing studio with a fixed color palette, eraser, variable brush width, personal undo and PNG export.
+- Synced drawing strokes across private rooms; new guests receive the last 40 strokes.
+- Added host-only shared canvas clearing and localStorage persistence for solo drawings.
+- Added input pausing while the canvas is open and documented drawing safety boundaries.
+- Added unit tests for stroke validation.
+
 ## [0.3.0] - Unreleased
 
 - Replaced the user-facing public quick-play entry with invitation-only four-player rooms.
@@ -11,15 +21,12 @@ All notable project changes will be recorded here.
 - Reworked hold-to-glide into a forward-steered wind-cape glide with a slower descent.
 - Added synthesized ambient wind and short jump, block, and star-discovery sound effects.
 - Added an in-game sound on/off control.
-- Updated start screen, help text, architecture, roadmap and quality gates.
 - Added unit coverage for character construction, pose, animation and disposal.
 
 ## [0.2.0] - Unreleased
 
-- Expanded the starter island with three deterministic biomes and an extended eight-material hotbar.
-- Added a glowing crystal sanctuary, sunstone ruins, animated lagoon water, drifting clouds and a day/night sky.
-- Added procedural wandering bunnies and butterflies using original geometry.
-- Improved block-edit performance by rebuilding only the affected material's instanced mesh.
+- Expanded the starter island with three deterministic biomes and landmarks.
+- Added procedural wildlife and an animated day/night environment.
 - Added a five-piece star-shard discovery route with solo local progress and shared room collection.
 - Added a first horizontal collision layer for trees and blocks placed at player height.
 - Added Pırıltı, a floating guide spirit with short in-world hints and a touch-friendly conversation prompt.
@@ -29,7 +36,7 @@ All notable project changes will be recorded here.
 ## [0.1.0] - Foundation
 
 - Initial Vite, TypeScript and Three.js foundation.
-- Basic keyboard/mouse and touch controls.
+- Keyboard/mouse and touch controls.
 - Starter voxel island with block mining and placement.
 - Local world save/load and JSON backup import/export.
 - PWA shell, GitHub Actions CI and GitHub Pages deployment workflow.
