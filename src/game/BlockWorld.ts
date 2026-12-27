@@ -142,6 +142,29 @@ export class BlockWorld {
     return terrainHeight(Math.round(x),Math.round(z),this.seed);
   }
 
+  /** Test the player's small horizontal footprint against solid blocks above the ground. */
+  isPlayerBlocked(x:number,z:number,feetY:number):boolean {
+    const minX=Math.floor(x-0.34);
+    const maxX=Math.ceil(x+0.34);
+    const minZ=Math.floor(z-0.34);
+    const maxZ=Math.ceil(z+0.34);
+    const minY=Math.floor(feetY);
+    const maxY=Math.ceil(feetY+1.8);
+
+    for(let blockX=minX;blockX<=maxX;blockX++) {
+      if(Math.abs(blockX-x)>0.84) continue;
+      for(let blockZ=minZ;blockZ<=maxZ;blockZ++) {
+        if(Math.abs(blockZ-z)>0.84) continue;
+        for(let blockY=minY;blockY<=maxY;blockY++) {
+          const block=this.blocks.get(blockKey(blockX,blockY,blockZ));
+          if(!block) continue;
+          if(blockY+0.5>feetY && blockY-0.5<feetY+1.8) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   castFrom(camera:THREE.Camera):THREE.Intersection<THREE.Object3D>|undefined {
     this.raycaster.setFromCamera(this.center,camera);
     this.raycaster.far=7;
