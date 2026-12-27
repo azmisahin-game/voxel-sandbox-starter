@@ -28,7 +28,7 @@ describe('mobile player controls', () => {
     };
     canvas.setPointerCapture = vi.fn();
     const camera = new THREE.PerspectiveCamera();
-    new PlayerController(camera, canvas as HTMLCanvasElement, () => 0);
+    new PlayerController(camera, canvas as unknown as HTMLCanvasElement, () => 0);
 
     canvas.dispatchEvent(pointerEvent('pointerdown', {
       pointerId: 7, pointerType: 'touch', clientX: 100, clientY: 100,
