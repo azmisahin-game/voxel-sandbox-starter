@@ -203,5 +203,10 @@ export class BlockWorld {
     this.rebuildMeshes();
   }
 
+  update(timeMs:number):void {
+    this.water.position.y=-0.43+Math.sin(timeMs*0.00055)*0.018;
+    this.water.material.opacity=0.79+Math.sin(timeMs*0.00032)*0.035;
+  }
+
   get count():number { return this.blocks.size; }
 }
