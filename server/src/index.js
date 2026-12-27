@@ -158,6 +158,7 @@ export class Room extends DurableObject {
       tickets: {},
     };
     await this.ctx.storage.put("room", room);
+    await this.ctx.storage.setAlarm(Date.now() + 7 * 24 * 60 * 60 * 1000);
     return json(request, this.env, { roomId, hostSecret, playerLimit: MAX_PLAYERS }, 201);
   }
 
@@ -471,6 +472,7 @@ export class Room extends DurableObject {
     if (data.type === "room:close") {
       room.closed = true;
       await this.ctx.storage.put("room", room);
+      await this.ctx.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
       for (const peer of this.ctx.getWebSockets()) {
         send(peer, { type: "room:closed" });
         peer.close(1000, "Oda sahibi dünyayı kapattı.");
@@ -503,6 +505,14 @@ export class Room extends DurableObject {
         locked: room.locked,
       });
     }
+  }
+
+  async alarm() {
+    for (const peer of this.ctx.getWebSockets()) {
+      send(peer, { type: "room:closed" });
+      try { peer.close(1000, "Oda saklama süresi sona erdi."); } catch { /* Already closed. */ }
+    }
+    await this.ctx.storage.deleteAll();
   }
 
   async webSocketClose(ws, code, reason) {
