@@ -23,14 +23,14 @@ const desktopHint=$('#desktop-hint');
 const saveIndicator=$('#save-indicator');
 const friendsPanel=$('#friends-panel');
 const friendsStatus=$('#friends-status');
-const friendsCreate=$('#friends-create');
+const friendsCreate=$('#friends-create') as HTMLButtonElement;
 const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
 const friendsPlayersArea=$('#friends-players-area');
 const friendsPlayerList=$('#friends-player-list');
-const friendsLock=$('#friends-lock');
-const friendsCloseRoom=$('#friends-close-room');
-const joinInviteButton=$('#join-invite');
+const friendsLock=$('#friends-lock') as HTMLButtonElement;
+const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
+const joinInviteButton=$('#join-invite') as HTMLButtonElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
