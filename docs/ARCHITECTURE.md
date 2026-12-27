@@ -22,13 +22,13 @@
 - `src/game/creatures.ts`: small procedurally modelled wildlife and deterministic wandering.
 - `src/game/birthdayFestival.ts`: local-calendar-gated procedural celebration scene; no external assets.
 - `src/game/guideSpirit.ts`: original floating guide character, proximity check and short dialogue.
-- `src/game/CharacterAvatar.ts`: procedural humanoid model, room palette assignment, walking animation and deployable wind cape.
+- `src/game/CharacterAvatar.ts`: procedural humanoid model, eight outfit palettes, three hair variants, walking animation and deployable wind cape.
 - `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick, third-person camera, block collision, jumping, glide and paused-studio input.
 - `src/game/audio.ts`: optional Web Audio ambience, synthesized game effects, glide wind and mute control.
 - `src/game/artStudio.ts`: normalized, validated drawing strokes; canvas rendering; palette, eraser, undo and local stroke history.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
-- `src/game/multiplayer.ts`: PeerJS Cloud signaling, invitation-only browser-hosted rooms, block/player/quest sync and validated shared art events.
+- `src/game/multiplayer.ts`: PeerJS Cloud signaling, invitation-only browser-hosted rooms, unique room outfit assignment, block/player/quest sync and validated shared art events.
 
 ## Multiplayer runtime
 
