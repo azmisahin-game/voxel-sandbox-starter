@@ -4,6 +4,9 @@ export const BLOCK_TYPES = [
   { id: 'stone', name: 'Taş', color: 0x89949b, cssColor: '#89949b' },
   { id: 'wood', name: 'Odun', color: 0x95633e, cssColor: '#95633e' },
   { id: 'leaves', name: 'Yaprak', color: 0x4f995d, cssColor: '#4f995d' },
+  { id: 'sand', name: 'Altın Kum', color: 0xe7c47c, cssColor: '#e7c47c' },
+  { id: 'snow', name: 'Kar', color: 0xeaf4ff, cssColor: '#eaf4ff' },
+  { id: 'crystal', name: 'Yıldız Kristali', color: 0x91e4ef, cssColor: '#91e4ef' },
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number]['id'];
 export const DEFAULT_BLOCK: BlockType = 'grass';
