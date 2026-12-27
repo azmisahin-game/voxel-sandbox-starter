@@ -4,7 +4,7 @@ import { BlockWorld } from './game/BlockWorld';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
-import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, readRoomInviteFromHash, type RoomMessage, type RoomPlayer } from './game/multiplayer';
+import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, type RoomMessage, type RoomPlayer } from './game/multiplayer';
 import './style.css';
 
 const $ = <T extends HTMLElement>(selector:string):T => {
@@ -23,20 +23,10 @@ const desktopHint=$('#desktop-hint');
 const saveIndicator=$('#save-indicator');
 const friendsPanel=$('#friends-panel');
 const friendsStatus=$('#friends-status');
-const friendsCreate=$('#friends-create') as HTMLButtonElement;
-const friendsResume=$('#friends-resume') as HTMLButtonElement;
-const friendsInviteArea=$('#friends-invite-area');
-const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
-const friendsAnswerArea=$('#friends-answer-area');
-const friendsAnswerCode=$('#friends-answer-code') as HTMLTextAreaElement;
-const friendsHostAnswerArea=$('#friends-host-answer-area');
-const friendsHostAnswer=$('#friends-host-answer') as HTMLTextAreaElement;
 const friendsPlayersArea=$('#friends-players-area');
 const friendsPlayerList=$('#friends-player-list');
-const friendsNewInvite=$('#friends-new-invite') as HTMLButtonElement;
 const friendsLock=$('#friends-lock') as HTMLButtonElement;
 const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
-const joinInviteButton=$('#join-invite') as HTMLButtonElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -71,7 +61,6 @@ let toastTimer=0;
 let installPrompt:BeforeInstallPromptEvent|null=null;
 interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
 const multiplayer=new MultiplayerClient();
-const incomingInvite=readRoomInviteFromHash();
 let lastMovementSent=0;
 let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
 type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number};
@@ -140,12 +129,7 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     const state=item.status==='pending'?'Onay bekliyor':item.status==='approved'?'Dünyada':item.status==='disconnected'?'Bağlantısı kesildi':'Çıkarıldı';
     description.textContent=item.name+(item.role==='host'?' · Oda sahibi':'')+' — '+state;
     row.appendChild(description);
-    if(multiplayer.isHost&&item.role==='guest'&&item.status==='pending') {
-      const approve=document.createElement('button');
-      approve.type='button';approve.textContent='Onayla';
-      approve.addEventListener('click',()=>multiplayer.approve(item.id));
-      row.appendChild(approve);
-    } else if(multiplayer.isHost&&item.role==='guest'&&(item.status==='approved'||item.status==='disconnected')) {
+    if(multiplayer.isHost&&item.role==='guest'&&item.status==='approved') {
       const kick=document.createElement('button');
       kick.type='button';kick.textContent='Çıkar';
       kick.addEventListener('click',()=>multiplayer.kick(item.id));
@@ -154,16 +138,14 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     friendsPlayerList.appendChild(row);
   }
   friendsPlayersArea.hidden=false;
-  friendsNewInvite.hidden=!multiplayer.isHost;
   friendsLock.hidden=!multiplayer.isHost;
   friendsCloseRoom.hidden=!multiplayer.isHost;
   friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
 }
 function handleRoomMessage(event:RoomMessage):void {
-  if(event.type==='room:waiting') {
-    friendsStatus.textContent='Davetin oda sahibine ulaştı. Onay verildiğinde dünyaya gireceksin.';
-    friendsPanel.hidden=false;
-    friendsPlayersArea.hidden=true;
+  if(event.type==='room:host-ready') {
+    friendsStatus.textContent='Odan hazır. Siteye giren diğer oyuncular otomatik olarak buraya katılabilir.';
+    friendsPlayersArea.hidden=false;
   } else if(event.type==='room:approved') {
     if(typeof event.seed==='number'&&Number.isInteger(event.totalChunks)&&Number(event.totalChunks)>0) {
       incomingWorldTransfer={seed:event.seed,totalChunks:Number(event.totalChunks),chunks:new Map()};
@@ -185,7 +167,10 @@ function handleRoomMessage(event:RoomMessage):void {
       friendsPlayersArea.hidden=false;
     }
   } else if(event.type==='players') {
-    if(Array.isArray(event.players)) updateFriendsPlayers(event.players as RoomPlayer[]);
+    if(Array.isArray(event.players)) {
+      updateFriendsPlayers(event.players as RoomPlayer[]);
+      friendsStatus.textContent=`${event.players.length}/4 oyuncu aynı odada. Başka oyuncular da eşleşmeye katılabilir.`;
+    }
     if(typeof event.locked==='boolean') friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
   } else if(event.type==='world:chunk') {
     if(!incomingWorldTransfer||!Number.isInteger(event.index)||!Array.isArray(event.blocks)) return;
@@ -218,7 +203,7 @@ function handleRoomMessage(event:RoomMessage):void {
   } else if(event.type==='room:kicked') {
     multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi seni odadan çıkardı.';friendsPanel.hidden=false;
   } else if(event.type==='room:closed') {
-    multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi dünyayı kapattı.';friendsCreate.hidden=false;friendsInviteArea.hidden=true;
+    multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda kapandı. Yeniden oynamak için sayfayı yenile.';
   } else if(event.type==='connection:closed'||event.type==='connection:error') {
     friendsStatus.textContent=typeof event.message==='string'?event.message:'Arkadaş bağlantısı kapandı. Yeni bir davet oluşturabilirsin.';
   } else if(event.type==='error'&&typeof event.message==='string') {
@@ -263,7 +248,25 @@ function placeBlock():void {
     if(item) showSaveStatus(`${item.name} yerleştirildi`);
   }
 }
-$('#start-creative').addEventListener('click',startGame);
+$('#start-creative').addEventListener('click',()=>{
+  startGame();
+  if(!isMultiplayerConfigured()) {
+    friendsStatus.textContent='Bu tarayıcı çevrimiçi bağlantıyı desteklemiyor. Tek kişilik oyun açık.';
+    return;
+  }
+  friendsStatus.textContent='Yakındaki çevrimiçi oyuncular aranıyor…';
+  void multiplayer.quickPlay({seed:1337,blocks:world.serialize()},pickSafePlayerName())
+    .then(()=>{
+      message(multiplayer.isHost
+        ?'Odan açıldı. Başka oyuncular otomatik katılacak!'
+        :'Çevrimiçi oyun odasına katıldın. İyi eğlenceler!');
+    })
+    .catch(error=>{
+      friendsStatus.textContent=error instanceof Error?error.message:'Çevrimiçi eşleşme kurulamadı.';
+      message('Şimdilik tek kişilik dünyada oynuyorsun.');
+    });
+});
+$('#start-solo').addEventListener('click',startGame);
 $('#how-to-play').addEventListener('click',()=>{helpPanel.hidden=false;});
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button=>{
   button.addEventListener('click',()=>{const panel=button.dataset.close;if(panel) $(`#${panel}`).hidden=true;});
@@ -291,120 +294,29 @@ $('#touch-jump').addEventListener('pointerdown',event=>{event.preventDefault();p
 
 $('#friends-room').addEventListener('click',()=>{
   friendsPanel.hidden=false;
-  friendsResume.hidden=true;
-  if(!isMultiplayerConfigured()) {
-    friendsStatus.textContent='Bu tarayıcı doğrudan arkadaş bağlantısını desteklemiyor. Güncel iPad Safari, Chrome veya Edge kullan.';
-    friendsCreate.disabled=true;
-    friendsCreate.hidden=false;
-    friendsPlayersArea.hidden=true;
-    friendsAnswerArea.hidden=true;
-    friendsHostAnswerArea.hidden=true;
-  } else if(multiplayer.isConnected) {
-    friendsStatus.textContent=multiplayer.isHost
-      ?'Odan açık. Arkadaşlarınla aynı Wi-Fi ağında olun. Davet bağlantısı gönder; arkadaşın oluşturduğu katılım kodunu aşağıya yapıştır.'
-      :'Oda bağlantın açık. Oda sahibinin onayıyla birlikte inşa edebilirsiniz.';
-    friendsCreate.hidden=true;
-    friendsResume.hidden=true;
-    friendsPlayersArea.hidden=false;
-    friendsAnswerArea.hidden=true;
-    friendsHostAnswerArea.hidden=!multiplayer.isHost;
+  friendsPlayersArea.hidden=false;
+  if(!multiplayer.isConnected) {
+    friendsStatus.textContent='Çevrimiçi oda bağlantısı yok. Menüden “Hemen çevrimiçi oyna” düğmesine basarak yeniden eşleşebilirsin.';
+  } else if(multiplayer.isHost) {
+    friendsStatus.textContent='Bu odanın kurucususun. Diğer oyuncular aynı genel oyun havuzundan otomatik katılıyor.';
   } else {
-    friendsCreate.hidden=false;
-    friendsCreate.disabled=false;
-    friendsResume.hidden=true;
-    friendsInviteArea.hidden=true;
-    friendsAnswerArea.hidden=true;
-    friendsHostAnswerArea.hidden=true;
-    friendsPlayersArea.hidden=true;
+    friendsStatus.textContent='Çevrimiçi odadasın. Aynı odada en fazla dört kişi oynayabilir.';
   }
+  friendsLock.hidden=!multiplayer.isHost;
+  friendsCloseRoom.hidden=!multiplayer.isHost;
 });
-friendsCreate.addEventListener('click',async()=>{
-  if(!isMultiplayerConfigured()) return;
-  friendsCreate.disabled=true;friendsStatus.textContent='Özel oda hazırlanıyor…';
-  try {
-    const inviteUrl=await multiplayer.createRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName());
-    friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;friendsCreate.hidden=true;friendsResume.hidden=true;
-    friendsAnswerArea.hidden=true;friendsHostAnswerArea.hidden=false;
-    friendsPlayersArea.hidden=false;friendsStatus.textContent='Sunucusuz odan hazır. Arkadaşınla aynı Wi-Fi ağına bağlanın. Davet bağlantısını gönder; ondan gelen katılım kodunu aşağıya yapıştırıp bağla.';
-  } catch(error) {
-    friendsStatus.textContent=error instanceof Error?error.message:'Oda oluşturulamadı.';
-    friendsCreate.disabled=false;
-  }
+friendsLock.addEventListener('click',()=>{
+  multiplayer.setLocked(!multiplayer.isLocked);
 });
-friendsResume.addEventListener('click',async()=>{
-  friendsResume.disabled=true;friendsStatus.textContent='Önceki özel dünyan açılıyor…';
-  try {
-    await multiplayer.resumeHostRoom(pickSafePlayerName());
-    friendsInviteArea.hidden=true;
-    friendsResume.hidden=true;friendsCreate.hidden=true;friendsPlayersArea.hidden=false;
-    friendsStatus.textContent='Bu sürümde sunucusuz oda yalnızca oda sahibi oyunda açık kaldığı sürece yaşar.';
-  } catch(error) {
-    friendsStatus.textContent=error instanceof Error?error.message:'Özel dünya açılamadı.';
-    friendsResume.disabled=false;
-  }
-});
-friendsNewInvite.addEventListener('click',async()=>{
-  friendsNewInvite.disabled=true;friendsStatus.textContent='Yeni davet bağlantısı hazırlanıyor…';
-  try {
-    const inviteUrl=await multiplayer.createInviteLink();
-    friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;
-    friendsStatus.textContent='Yeni davet bağlantın hazır. Arkadaşın aynı Wi-Fi ağına bağlı olmalı; oluşturduğu katılım kodunu sana geri gönderecek.';
-  } catch(error) {
-    friendsStatus.textContent=error instanceof Error?error.message:'Davet bağlantısı oluşturulamadı.';
-  } finally {
-    friendsNewInvite.disabled=false;
-  }
-});
-$('#friends-copy-link').addEventListener('click',()=>{
-  if(!friendsInviteLink.value) return;
-  void navigator.clipboard.writeText(friendsInviteLink.value)
-    .then(()=>message('Davet bağlantısı kopyalandı.'))
-    .catch(()=>{friendsInviteLink.focus();friendsInviteLink.select();message('Bağlantıyı seçip kopyalayabilirsin.');});
-});
-friendsLock.addEventListener('click',()=>multiplayer.setLocked(!multiplayer.isLocked));
 friendsCloseRoom.addEventListener('click',()=>{
-  multiplayer.closeRoom();multiplayer.disconnect();clearRemoteAvatars();
-  friendsPanel.hidden=true;friendsCreate.hidden=false;friendsCreate.disabled=false;friendsResume.hidden=true;
-  friendsInviteArea.hidden=true;friendsPlayersArea.hidden=true;message('Özel oda kapatıldı.');
+  if(multiplayer.isHost) multiplayer.closeRoom();
+  multiplayer.disconnect();
+  clearRemoteAvatars();
+  friendsStatus.textContent='Çevrimiçi odadan ayrıldın. Oyuna tek başına devam edebilirsin.';
+  friendsPlayersArea.hidden=true;
+  friendsPanel.hidden=true;
+  message('Çevrimiçi odadan ayrıldın.');
 });
-if(incomingInvite) {
-  joinInviteButton.hidden=false;
-  joinInviteButton.addEventListener('click',async()=>{
-    joinInviteButton.disabled=true;friendsPanel.hidden=false;friendsCreate.hidden=true;
-    friendsStatus.textContent='Doğrudan bağlantı hazırlanıyor…';
-    try {
-      const answerCode=await multiplayer.joinRoom(incomingInvite,pickSafePlayerName());
-      friendsAnswerCode.value=answerCode;
-      friendsAnswerArea.hidden=false;
-      friendsHostAnswerArea.hidden=true;
-      friendsStatus.textContent='Katılım kodun hazır. Kodu kopyalayıp oda sahibine gönder. İkiniz de aynı Wi-Fi ağında kalın; oda sahibi kodu kabul edince bağlanacaksınız.';
-    } catch(error) {
-      friendsStatus.textContent=error instanceof Error?error.message:'Odaya katılınamadı.';
-      joinInviteButton.disabled=false;friendsCreate.hidden=true;
-    }
-  });
-}
-$('#friends-copy-answer').addEventListener('click',()=>{
-  if(!friendsAnswerCode.value) return;
-  void navigator.clipboard.writeText(friendsAnswerCode.value)
-    .then(()=>message('Katılım kodu kopyalandı.'))
-    .catch(()=>{friendsAnswerCode.focus();friendsAnswerCode.select();message('Kodu seçip kopyalayabilirsin.');});
-});
-$('#friends-accept-answer').addEventListener('click',async()=>{
-  if(!friendsHostAnswer.value.trim()) { message('Önce arkadaşının katılım kodunu yapıştır.'); return; }
-  const accept=$('#friends-accept-answer') as HTMLButtonElement;
-  accept.disabled=true;friendsStatus.textContent='Arkadaşın bağlanıyor…';
-  try {
-    await multiplayer.acceptAnswer(friendsHostAnswer.value);
-    friendsHostAnswer.value='';
-    friendsStatus.textContent='Bağlantı kuruluyor. Arkadaşın şimdi oda listesinde “Onay bekliyor” olarak görünecek.';
-  } catch(error) {
-    friendsStatus.textContent=error instanceof Error?error.message:'Katılım kodu kabul edilemedi.';
-  } finally {
-    accept.disabled=false;
-  }
-});
-
 const joystick=$('#joystick');
 const knob=$('#joystick-knob');
 let joystickPointer:number|null=null;
