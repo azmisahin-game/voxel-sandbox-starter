@@ -1,86 +1,81 @@
-# Multiplayer design — serverless local co-op
+# Multiplayer design — automatic public quick play
 
 ## Product decision
 
-Little Realms has two independent play paths:
-- Solo play, available offline after the app shell has been cached, with local saves.
-- Private Creative co-op over a local network, using direct browser-to-browser WebRTC data channels.
+Little Realms offers:
+- Solo play, available independently of the multiplayer connection.
+- One-click public quick-play rooms for a small group of up to four players.
 
-The co-op path deliberately does not use a hosted game server, signaling server, STUN/TURN infrastructure, account, paid service or third-party multiplayer SDK.
+Quick play deliberately has no account requirement, invitation code, manual room creation, Cloudflare project, or paid subscription. It uses the free shared PeerJS Cloud signaling service to broker browser-to-browser WebRTC connections.
 
 ## Player experience
 
-1. The host and friends connect their iPad/Windows devices to the same Wi-Fi network.
-2. The host enters a world and chooses **Arkadaşlar → Özel oda oluştur**.
-3. The host sends the generated invitation link to a friend.
-4. The friend opens the link in the game and chooses **Davet bağlantısıyla katıl**.
-5. The friend's browser creates a connection response code. The friend copies that code and sends it back to the host.
-6. The host pastes the response code into the room panel and chooses **Arkadaşımı odaya bağla**.
-7. After the direct connection opens, the friend appears in the pending list. The host approves them before they can move or edit blocks.
-8. Up to three friends can join the four-person room. The host can lock new joins, remove a guest or close the room.
+1. A player opens the game and chooses **Hemen çevrimiçi oyna**.
+2. The client scans a sequence of app-specific room IDs. If an open room exists, it joins it. If not, the browser claims the first available room ID and hosts a new room.
+3. The host browser automatically admits other clients until the room reaches four players.
+4. Players receive the shared world snapshot and then exchange movement and block changes through WebRTC.
+5. A full room is skipped and the joining player tries the next room slot.
+6. The host can view players, kick guests, lock new joins or close the room.
 
-This first direct-connection version uses a manual offer/answer exchange because no external signaling service is available. It is functional only when the network allows peer devices to communicate directly.
+There is a separate **Tek başıma oyna** path that does not connect to PeerJS.
 
 ## Network architecture
 
-- GitHub Pages serves the static client. It is used only to download the game app, not to relay multiplayer traffic.
-- `src/game/multiplayer.ts` creates one `RTCPeerConnection` per invited guest.
-- Every peer connection is configured with an empty ICE server list. There is no STUN discovery and no TURN relay.
-- The host creates a data channel and shares its SDP offer in the invite link.
-- A guest creates an SDP answer. The host applies that answer after the guest sends the response code back.
-- All gameplay messages move directly between the host browser and guest browsers over the WebRTC data channel.
-- The host is the room coordinator. It tracks player presence, controls approval, validates bounded movement and checks block edits before relaying them to other approved peers.
-- The host's browser must remain open and online. The room does not survive the host tab closing, refreshing or losing its connection.
-- Solo IndexedDB saves remain separate. The shared room is currently held in the host client memory and is not a cloud save.
+- GitHub Pages serves the static Vite/Three.js client.
+- PeerJS Cloud provides the rendezvous/signaling handshake at its default hosted endpoint.
+- Each room is identified by a fixed app-specific PeerJS ID. The first player to claim that ID becomes the browser host for that room.
+- PeerJS creates WebRTC data connections. STUN and shared public TURN fallback settings are configured so different home networks can often connect without users changing router settings.
+- Gameplay messages normally travel directly over WebRTC; if a TURN route is used, the relay handles that connection's data.
+- The browser host owns the room's temporary world snapshot, validates basic player movement and block edits, and relays accepted updates to the other players.
+- There are 12 room slots, each limited to four players. This is intended for a small hobby game, not a large public game network.
 
-## Important limitation: same Wi-Fi only
+## Important limits
 
-Without a signaling service and without STUN/TURN, peers cannot reliably discover or relay connections across separate home networks. The no-service mode is therefore intended for devices on the same local Wi-Fi network. Some routers isolate wireless clients; guest Wi-Fi, VPNs, school networks and access-point isolation can also prevent direct peer traffic.
-
-Do not describe this mode as global online multiplayer. A future cross-Internet mode would require at least a rendezvous/signaling path, and some networks also require a TURN relay. Those services are not part of this no-dependency build.
+- Quick-play rooms are public. Any visitor to the game can be paired into any room with available space. Do not treat them as private rooms.
+- Display names come from a fixed list. The game has no text chat, voice chat, direct messaging, public profile, email collection or friend search.
+- The first visitor's browser tab is the room host. Closing that tab, losing its connection, or leaving ends that room.
+- The shared room world is temporary and only exists in the active host browser. It is not a cloud save and is not restored after the host closes.
+- PeerJS Cloud is a free shared service, not a dedicated SLA-backed production backend. It may be unavailable, congested or subject to changes outside this project.
+- STUN/TURN cannot guarantee a connection through every restrictive firewall, VPN, symmetric NAT or network policy. If the network blocks PeerJS Cloud or TURN, online quick play can fail; solo play remains available.
+- The client uses the host browser as the room authority. This is not a hardened competitive game server; a technically capable player could tamper with their client.
 
 ## Child-safety defaults
 
-- No public room browser or random matchmaking.
-- No text chat, voice chat or direct messages.
-- Display names are selected from a fixed, child-safe list.
-- Host approval is required before a guest can move or build.
-- The host can remove guests, lock new joins or close the room.
-- No ads, behavioral analytics or player accounts are part of the app.
-- The app does not intentionally collect contact details or location data.
+- No text chat, voice chat, direct messages or custom free-text display names.
+- Fixed, friendly display names.
+- Four players maximum per room.
+- Host can kick guests and lock new joins.
+- No ads, behavioral analytics, user accounts or open friend search.
+- Public quick-play means strangers may appear in the same room. Parents should supervise use; the game must not ask children to share real names, contact details or location.
 
-An invite can be forwarded, so host approval is still important. These are privacy-minded defaults, not a guarantee that every person using an invite is known to the host.
+## Implemented
 
-## Current implementation status
-
-Implemented in code:
-- Direct WebRTC host and guest connections without external ICE servers.
-- Invitation link containing the host offer.
-- Guest response code and host acceptance UI.
-- Four-player room cap.
-- Safe display-name list and host approval.
-- Basic player presence and position updates.
-- Shared block placement/removal messages.
+- PeerJS client integration using the free shared PeerJS Cloud service.
+- Automatic scanning across up to 12 public room IDs.
+- Host browser election by claiming the first available room ID.
+- Automatic admission and four-player cap.
+- Basic player presence and movement sync.
+- Bounded shared-world transfer in chunks.
+- Shared block place/remove updates with basic host-side validation.
 - Host lock, kick and close controls.
-- No chat, voice, public lobbies or random matchmaking.
+- Separate solo/offline start option.
 
-Not yet verified:
-- Two-browser connection over a real home Wi-Fi network.
-- iPad Safari ↔ Windows Chrome/Edge interoperability.
-- Home router behavior and Wi-Fi client isolation handling.
-- Reconnection after a guest browser refresh.
-- Large-world transfer and long-session stability.
-- Dedicated automated WebRTC integration/security tests.
+## Not yet verified
+
+- Two independent physical devices connecting across different home networks.
+- iPadOS Safari ↔ Windows Chrome/Edge interoperability.
+- PeerJS Cloud / TURN fallback behavior on restrictive mobile and home networks.
+- Recovery when a room host disappears.
+- Sustained load and long-session stability.
+- Automated end-to-end WebRTC matchmaking and security tests.
 
 ## Acceptance tests
 
-- Solo play remains usable when no peer connection is made.
-- No external multiplayer endpoint is contacted by the client.
-- Two devices on the same Wi-Fi can exchange an invite and answer code.
-- A guest cannot move or edit before host approval.
-- A fifth player is rejected.
-- Approved players see each other's presence and accepted block edits.
-- The host can kick a guest, lock the room and close the room.
-- Closing or refreshing the host tab ends the room.
-- No chat, voice, public lobby, stranger matchmaking or third-party tracking is present.
-- Test on a physical iPad and Windows browser before everyday use.
+- Solo play works when PeerJS Cloud is unavailable.
+- Two devices on different home networks can join the same quick-play room.
+- A room caps at four players; a full room causes the client to scan the next slot.
+- Guest movement and approved block edits are synchronized.
+- The host can kick guests and lock/close the room.
+- Closing the host tab disconnects the room cleanly.
+- No chat, voice, direct messaging, personal profile, ads or analytics are present.
+- Physical iPad Safari and Windows Chrome/Edge playtests pass before calling the online mode ready.
