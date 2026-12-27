@@ -18,17 +18,18 @@
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
 
-## Multiplayer target architecture
+## Multiplayer runtime
 
-The frontend and multiplayer server are separate deployable parts:
+The solo client and multiplayer room service are separate deployable parts:
 
-1. **Client:** GitHub Pages serves the Vite/Three.js app. It connects to a configured WSS endpoint only when a player chooses co-op.
-2. **Room server:** a separately deployed Node.js service using Colyseus and `@colyseus/sdk`. Each private room represents one shared world session.
-3. **Authority:** the room server validates movement, block edits, permissions, rate limits and world boundaries. Clients send input intents, not trusted state.
-4. **Invitations:** private rooms are hidden from public listings, but room IDs alone do not authorize entry. Expiring and revocable invitation tokens are validated by the server, and each new guest waits for host approval.
-5. **Persistence:** server-side world snapshots are stored separately from live room state. IndexedDB and JSON backups remain for solo/offline play.
+1. **Client:** GitHub Pages serves the Vite/Three.js app. The client connects to the configured VITE_MULTIPLAYER_URL only when a player chooses co-op.
+2. **Room service:** Cloudflare Workers routes requests to one SQLite-backed Durable Object per private room. WebSockets use the Hibernation API.
+3. **Authorization:** a private room ID is not a password. The service checks a hashed invitation token, then issues a one-time, short-lived connection ticket. Every guest remains pending until the owner approves them.
+4. **Shared state:** the Durable Object validates bounded player movement, validates block type/coordinates and rate-limits block edits. Accepted block edits are persisted and broadcast to approved players.
+5. **Retention:** active room data expires after seven days; a room explicitly closed by its owner is deleted after a 24-hour grace period.
+6. **Offline boundary:** solo worlds remain in IndexedDB and can be exported/imported as JSON. The shared room snapshot is separate.
 
-The framework choice, child-safety rules, room protocol boundaries, hosting and acceptance criteria are defined in [MULTIPLAYER-DESIGN.md](MULTIPLAYER-DESIGN.md). **This architecture is planned, not yet implemented:** there is currently no live multiplayer endpoint, no server code and no cloud save.
+The implementation is in server/src/index.js, wrangler.jsonc, and src/game/multiplayer.ts. The no-cost deployment steps and finite free-tier limits are documented in FREE-MULTIPLAYER-SETUP.md. The code is present, but the Worker is not yet deployed to the owner's account and real iPad/Windows multiplayer testing remains outstanding.
 
 GitHub Pages is a static client host; it does not provide a persistent authoritative game server.
 
