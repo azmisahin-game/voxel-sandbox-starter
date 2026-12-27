@@ -85,7 +85,12 @@ const world=new BlockWorld(scene);
 const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
 const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z));
 const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z));
-const player=new PlayerController(camera,renderer.domElement,(x,z)=>world.surfaceHeight(x,z));
+const player=new PlayerController(
+  camera,
+  renderer.domElement,
+  (x,z)=>world.surfaceHeight(x,z),
+  (x,z,feetY)=>world.isPlayerBlocked(x,z,feetY),
+);
 let selectedBlock:BlockType=DEFAULT_BLOCK;
 let active=false;
 let lastSave=0;
@@ -204,7 +209,7 @@ function handleRoomMessage(event:RoomMessage):void {
         friendsStatus.textContent='Oda dünyası hazır. Başka oyuncular otomatik katılabilir.';
         friendsPlayersArea.hidden=false;
       } else {
-        player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
+        player.restore({x:0,y:world.surfaceHeight(0,0)+2.15,z:0,yaw:0.4,pitch:-0.18});
         friendsPanel.hidden=true;
         startGame();
         message('Çevrimiçi dünyaya katıldın. İyi eğlenceler!');
@@ -234,7 +239,7 @@ function handleRoomMessage(event:RoomMessage):void {
       const seed=incomingWorldTransfer.seed;
       incomingWorldTransfer=null;
       world.load(blocks,seed);
-      player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
+      player.restore({x:0,y:world.surfaceHeight(0,0)+2.15,z:0,yaw:0.4,pitch:-0.18});
       friendsPanel.hidden=true;
       startGame();
       message('Ortak çevrimiçi dünyaya katıldın!');
