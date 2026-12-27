@@ -249,7 +249,6 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
       avatar.target.copy(target);
       avatar.yaw=item.position.yaw;
       avatar.model.setPaletteIndex(paletteIndex);
-      avatar.model.setPose(item.position,item.position.yaw);
     }
   }
   friendsPlayerList.textContent='';
