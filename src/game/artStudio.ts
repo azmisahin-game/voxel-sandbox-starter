@@ -26,7 +26,8 @@ export function isArtStroke(value: unknown): value is ArtStroke {
   if (!value || typeof value !== "object") return false;
   const stroke = value as Partial<ArtStroke>;
   if (typeof stroke.id !== "string" || !/^[a-f0-9-]{36}$/i.test(stroke.id)) return false;
-  if (typeof stroke.color !== "string" || !(ART_PALETTE as readonly string[]).includes(stroke.color)) return false;
+  if (typeof stroke.color !== "string"
+    || (!(ART_PALETTE as readonly string[]).includes(stroke.color) && stroke.color !== ART_BACKGROUND)) return false;
   if (typeof stroke.width !== "number" || !Number.isFinite(stroke.width) || stroke.width < 2 || stroke.width > 18) {
     return false;
   }
@@ -170,6 +171,10 @@ export class ArtStudio {
 
   setColor(color: string): void {
     if ((ART_PALETTE as readonly string[]).includes(color)) this.color = color;
+  }
+
+  setEraser(): void {
+    this.color = ART_BACKGROUND;
   }
 
   setWidth(width: number): void {
