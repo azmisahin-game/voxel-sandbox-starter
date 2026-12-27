@@ -10,6 +10,7 @@ Little Realms is a browser-first world for building, exploring and playing with 
 - [x] Expanded 39×39 island with three deterministic biomes: meadow, sun dunes and frost peaks
 - [x] Glowing crystal sanctuary, sunstone ruins, animated lagoon, drifting clouds and a day/night sky
 - [x] Procedural friendly bunnies and butterflies
+- [x] Pırıltı, a floating guide spirit with nearby dialogue and exploration/gliding hints
 - [x] Eight build materials, including sand, snow and star crystal
 - [x] Basic first-person movement, mouse look and touch joystick/look
 - [x] Hold-to-glide movement after jumping on Windows and iPad
@@ -22,7 +23,8 @@ Little Realms is a browser-first world for building, exploring and playing with 
 - [ ] Two real devices tested across separate home networks
 - [x] Basic horizontal collision against trees and player-built blocks
 - [ ] More complete collision, robust block targeting, inventory stacks and named save slots
-- [ ] Collectible quests, friendly guide NPC, player cosmetics and more wildlife
+- [x] Five hidden star shards with shared multiplayer and local solo progress
+- [ ] More guided quests, player cosmetics and more wildlife
 - [ ] Survival, crafting, weather and richer multiplayer persistence
 - [ ] Physical iPad/PWA/offline acceptance testing
 
