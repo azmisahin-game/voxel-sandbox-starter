@@ -44,6 +44,7 @@ export class StarShardHunt {
   }
 
   get collectedCount():number { return this.collected.size; }
+  get collectedIds():string[] { return [...this.collected]; }
   get totalCount():number { return STAR_SHARD_SPOTS.length; }
 
   update(timeMs:number,player:PlayerPoint,onCollect:(id:StarShardId)=>void):void {
