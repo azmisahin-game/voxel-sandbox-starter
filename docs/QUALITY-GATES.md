@@ -24,21 +24,17 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] PWA launches from the home screen after install.
 - [ ] Previously loaded app launches offline (after a successful online load).
 
-## Multiplayer acceptance (before enabling online play)
+## Direct multiplayer acceptance
 
-- [ ] Solo play still works when the multiplayer server is unavailable.
-- [ ] A private room is absent from public room listings.
-- [ ] A room ID without an unexpired invite token is rejected.
-- [ ] Expired and over-used invitations are rejected; locking or closing a room stops new joins.
-- [ ] Guest is read-only until the host approves them.
-- [ ] Four-player room cap is enforced by the server.
-- [ ] Server validates movement bounds/speed, block types/coordinates, map bounds and edit rate.
-- [ ] Player movement and accepted block edits synchronize to all room clients.
-- [ ] Message-rate and payload-size limits are enforced.
-- [ ] Host can kick, lock and close the room.
-- [ ] Reconnect/rejoin restores only the correct player's session (not implemented yet).
-- [ ] World state survives a Durable Object restart and expires according to the retention policy.
-- [ ] No public chat, voice chat or stranger matchmaking is present.
+- [ ] Solo play works even when no friend is connected.
+- [ ] Client makes no request to a multiplayer server, signaling service, STUN or TURN endpoint.
+- [ ] Two devices on the same Wi-Fi can exchange an invite link and answer code.
+- [ ] Guest cannot move or edit blocks until the host approves.
+- [ ] Four-player room cap is enforced.
+- [ ] Player movement and accepted block edits appear on the other connected devices.
+- [ ] Host can kick a guest, lock new joins and close the room.
+- [ ] Closing or refreshing the host tab ends the room cleanly.
+- [ ] No public chat, voice chat, public rooms or stranger matchmaking is present.
 - [ ] Two-client integration tests pass and the room is play-tested on iPad Safari and Windows.
 
-Do not mark the iPad, offline or multiplayer device checks complete based solely on desktop CI.
+Do not mark iPad, offline or multiplayer device checks complete based solely on desktop CI.
