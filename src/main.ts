@@ -3,6 +3,7 @@ import { BLOCK_TYPES, DEFAULT_BLOCK, type BlockType } from './game/blockTypes';
 import { BlockWorld } from './game/BlockWorld';
 import { FriendlyCreatures } from './game/creatures';
 import { BirthdayFestival } from './game/birthdayFestival';
+import { StarShardHunt, type StarShardId } from './game/starShards';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
@@ -29,6 +30,8 @@ const friendsPlayersArea=$('#friends-players-area');
 const friendsPlayerList=$('#friends-player-list');
 const friendsLock=$('#friends-lock') as HTMLButtonElement;
 const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
+const questHud=$('#quest-hud');
+const questProgress=$('#quest-progress');
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -81,6 +84,7 @@ for(let index=0;index<7;index++) {
 const world=new BlockWorld(scene);
 const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
 const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z));
+const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z));
 const player=new PlayerController(camera,renderer.domElement,(x,z)=>world.surfaceHeight(x,z));
 let selectedBlock:BlockType=DEFAULT_BLOCK;
 let active=false;
@@ -170,11 +174,26 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
   friendsCloseRoom.hidden=!multiplayer.isHost;
   friendsLock.textContent=multiplayer.isLocked?'Odanın kilidini aç':'Odayı kilitle';
 }
+function updateQuestProgress():void {
+  questProgress.textContent=`${starShardHunt.collectedCount}/${starShardHunt.totalCount}`;
+}
+function collectStarShard(id:StarShardId):void {
+  if(multiplayer.isConnected) {
+    multiplayer.collectShard(id);
+  } else if(starShardHunt.applyCollected(id)) {
+    updateQuestProgress();
+    message('Yıldız kristalini buldun!');
+  }
+}
 function handleRoomMessage(event:RoomMessage):void {
   if(event.type==='room:host-ready') {
     friendsStatus.textContent='Odan hazır. Siteye giren diğer oyuncular otomatik olarak buraya katılabilir.';
     friendsPlayersArea.hidden=false;
   } else if(event.type==='room:approved') {
+    if(Array.isArray(event.collectedShards)) {
+      for(const id of event.collectedShards) if(typeof id==='string') starShardHunt.applyCollected(id);
+      updateQuestProgress();
+    }
     if(typeof event.seed==='number'&&Number.isInteger(event.totalChunks)&&Number(event.totalChunks)>0) {
       incomingWorldTransfer={seed:event.seed,totalChunks:Number(event.totalChunks),chunks:new Map()};
       friendsStatus.textContent='Ortak dünya yükleniyor…';
@@ -220,6 +239,11 @@ function handleRoomMessage(event:RoomMessage):void {
       startGame();
       message('Ortak çevrimiçi dünyaya katıldın!');
     }
+  } else if(event.type==='shard:collected'&&typeof event.id==='string') {
+    if(starShardHunt.applyCollected(event.id)) {
+      updateQuestProgress();
+      message('Yıldız kristali bulundu! Birlikte keşfe devam edin.');
+    }
   } else if(event.type==='block:edit') {
     const block=event.block as BlockRecord|undefined;
     if(block&&Number.isInteger(block.x)&&Number.isInteger(block.y)&&Number.isInteger(block.z)) {
@@ -252,14 +276,14 @@ async function saveCurrentWorld(quiet=false):Promise<void> {
 function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
-  touchControls.hidden=!touch; desktopHint.hidden=touch; updateHotbar();
+  touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
   message(touch?'Sola dokunup hareket et, ekranda sürükleyerek bak.':'WASD ile yürü, fare ile etrafa bak.');
 }
 function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
   multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;
   active=false; document.exitPointerLock?.();
-  startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true;
+  startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true; questHud.hidden=true;
 }
 function breakBlock():void {
   const broken=world.breakTargetRecord(camera);
@@ -400,6 +424,7 @@ renderer.setAnimationLoop(now=>{
   world.update(worldTime);
   creatures.update(worldTime);
   birthdayFestival.update(worldTime);
+  if(active) starShardHunt.update(worldTime,player.snapshot(),collectStarShard);
 
   for(const cloud of clouds) {
     cloud.group.position.x+=cloud.speed*dt;
