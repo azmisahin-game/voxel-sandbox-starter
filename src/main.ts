@@ -100,7 +100,7 @@ interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
 const multiplayer=new MultiplayerClient();
 let lastMovementSent=0;
 let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
-type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number};
+type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number;dispose:()=>void};
 const remoteAvatars=new Map<string,RemoteAvatar>();
 
 function message(text:string):void {
@@ -130,14 +130,55 @@ function selectBlock(type:BlockType):void {
   const block=BLOCK_TYPES.find(item=>item.id===type);
   if(block) message(`${block.name} seçildi`);
 }
+function createPlayerNameTag(name:string):{sprite:THREE.Sprite;dispose:()=>void} {
+  const canvas=document.createElement('canvas');
+  canvas.width=384;canvas.height=112;
+  const context=canvas.getContext('2d');
+  if(!context) {
+    const material=new THREE.SpriteMaterial({color:0xffffff});
+    const sprite=new THREE.Sprite(material);
+    sprite.scale.set(2.2,0.62,1);
+    return {sprite,dispose:()=>material.dispose()};
+  }
+  context.beginPath();
+  context.moveTo(44,7);context.lineTo(340,7);context.quadraticCurveTo(377,7,377,44);
+  context.lineTo(377,68);context.quadraticCurveTo(377,105,340,105);
+  context.lineTo(44,105);context.quadraticCurveTo(7,105,7,68);
+  context.lineTo(7,44);context.quadraticCurveTo(7,7,44,7);
+  context.closePath();
+  context.fillStyle='rgba(31,57,76,0.78)';
+  context.fill();
+  context.strokeStyle='rgba(255,255,255,0.82)';
+  context.lineWidth=5;
+  context.stroke();
+  context.font='bold 38px system-ui, sans-serif';
+  context.textAlign='center';
+  context.textBaseline='middle';
+  context.fillStyle='#fffdf5';
+  context.fillText(name,192,57,330);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false});
+  const sprite=new THREE.Sprite(material);
+  sprite.scale.set(2.35,0.69,1);
+  sprite.position.y=0.55;
+  return {sprite,dispose:()=>{texture.dispose();material.dispose();}};
+}
 function clearRemoteAvatars():void {
-  for(const avatar of remoteAvatars.values()) scene.remove(avatar.group);
+  for(const avatar of remoteAvatars.values()) {
+    scene.remove(avatar.group);
+    avatar.dispose();
+  }
   remoteAvatars.clear();
 }
 function updateFriendsPlayers(players:RoomPlayer[]):void {
   const visibleIds=new Set(players.filter(item=>item.status==='approved'&&item.id!==multiplayer.currentPlayerId).map(item=>item.id));
   for(const [id,avatar] of remoteAvatars) {
-    if(!visibleIds.has(id)) {scene.remove(avatar.group);remoteAvatars.delete(id);}
+    if(!visibleIds.has(id)) {
+      scene.remove(avatar.group);
+      avatar.dispose();
+      remoteAvatars.delete(id);
+    }
   }
   for(const item of players) {
     if(item.id===multiplayer.currentPlayerId||item.status!=='approved'||!item.position) continue;
@@ -145,13 +186,34 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     if(!avatar) {
       const group=new THREE.Group();
       const colors=[0x56a7ce,0xeca85b,0x8cbd83,0xa58bd1];
-      const color=colors[remoteAvatars.size%colors.length]??0x56a7ce;
-      const body=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.95,0.34),new THREE.MeshStandardMaterial({color,roughness:0.8}));
+      const hash=Array.from(item.id).reduce((value,char)=>((value*31+char.charCodeAt(0))>>>0),7);
+      const color=colors[hash%colors.length]??0x56a7ce;
+      const bodyGeometry=new THREE.BoxGeometry(0.48,0.95,0.34);
+      const bodyMaterial=new THREE.MeshStandardMaterial({color,roughness:0.8});
+      const body=new THREE.Mesh(bodyGeometry,bodyMaterial);
       body.position.y=-0.92;
-      const head=new THREE.Mesh(new THREE.SphereGeometry(0.23,12,10),new THREE.MeshStandardMaterial({color:0xf0c7a5,roughness:0.9}));
+      const headGeometry=new THREE.SphereGeometry(0.23,12,10);
+      const headMaterial=new THREE.MeshStandardMaterial({color:0xf0c7a5,roughness:0.9});
+      const head=new THREE.Mesh(headGeometry,headMaterial);
       head.position.y=-0.25;
-      group.add(body,head);scene.add(group);
-      avatar={group,target:new THREE.Vector3(item.position.x,item.position.y,item.position.z),yaw:item.position.yaw};
+      const scarfGeometry=new THREE.BoxGeometry(0.5,0.13,0.38);
+      const scarfMaterial=new THREE.MeshStandardMaterial({color:0xffd66e,roughness:0.62});
+      const scarf=new THREE.Mesh(scarfGeometry,scarfMaterial);
+      scarf.position.y=-0.57;
+      const nameTag=createPlayerNameTag(item.name);
+      group.add(body,head,scarf,nameTag.sprite);
+      scene.add(group);
+      avatar={
+        group,
+        target:new THREE.Vector3(item.position.x,item.position.y,item.position.z),
+        yaw:item.position.yaw,
+        dispose:()=>{
+          bodyGeometry.dispose();bodyMaterial.dispose();
+          headGeometry.dispose();headMaterial.dispose();
+          scarfGeometry.dispose();scarfMaterial.dispose();
+          nameTag.dispose();
+        },
+      };
       remoteAvatars.set(item.id,avatar);
     } else {
       avatar.target.set(item.position.x,item.position.y,item.position.z);
