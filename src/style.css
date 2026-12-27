@@ -50,3 +50,9 @@
   .hotbar-slot{width:32px;height:39px}
   .block-swatch{width:17px;height:17px}
 }
+
+.quest-hud{position:absolute;z-index:5;top:70px;left:max(14px,env(safe-area-inset-left));display:grid;grid-template-columns:auto auto;align-items:center;column-gap:10px;row-gap:2px;min-width:178px;padding:9px 12px;border:1px solid rgba(255,255,255,.72);border-radius:14px;color:#315d74;background:rgba(255,253,245,.86);box-shadow:0 7px 22px rgba(34,78,99,.12);backdrop-filter:blur(10px);pointer-events:none}
+.quest-hud small{grid-column:1/-1;color:#8b9e9e;font-size:8px;font-weight:900;letter-spacing:.16em}
+.quest-hud strong{font-size:12px;font-weight:900}
+.quest-hud span{justify-self:end;min-width:28px;padding:4px 7px;border-radius:20px;color:#fff;background:#52a8bd;text-align:center;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
+@media(pointer:coarse){.quest-hud{top:62px;min-width:164px;padding:7px 10px}}
