@@ -274,7 +274,7 @@ function speakToGuide():void {
 guideTalk.addEventListener('click',speakToGuide);
 guideDialogClose.addEventListener('click',()=>{guideDialog.hidden=true;});
 window.addEventListener('keydown',event=>{
-  if(event.key.toLowerCase()==='f'&&!guideTalk.hidden&&!guideDialog.hidden===false) {
+  if(event.key.toLowerCase()==='f'&&!guideTalk.hidden&&guideDialog.hidden) {
     event.preventDefault();
     speakToGuide();
   }
