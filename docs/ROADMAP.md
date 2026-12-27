@@ -46,10 +46,11 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 
 - [x] Third-person follow camera and mouse/touch orbit
 - [x] Procedural humanoid avatar with walk and idle motion
-- [x] Four distinct room palette assignments
+- [x] Eight outfit palette choices and three hairstyle variants
+- [x] Room-side unique outfit assignment for the first four players
 - [x] Wind-cape deployment and forward-steered glide
 - [x] Synthesized ambience, jump/build/collect sounds and mute control
-- [ ] More outfit, hair and accessory choices
+- [ ] More advanced outfits, accessories and character body types
 - [ ] Emotes and character pose/photo mode
 - [ ] Longer guide dialogue and side quests
 - [ ] More animals and simple interactions
