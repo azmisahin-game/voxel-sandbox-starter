@@ -3,7 +3,6 @@ export type GameSound = "jump" | "collect" | "place" | "break";
 export class GameAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
-  private ambientGain: GainNode | null = null;
   private glideGain: GainNode | null = null;
   private muted = false;
   private ambientStarted = false;
@@ -126,6 +125,5 @@ export class GameAudio {
     this.glideGain.gain.value = 0.0001;
     filter.connect(this.glideGain);
     this.glideGain.connect(master);
-    this.ambientGain = windGain;
   }
 }
