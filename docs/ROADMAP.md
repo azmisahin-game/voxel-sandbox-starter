@@ -1,6 +1,6 @@
 # Roadmap
 
-Status is deliberately conservative. Only implemented and CI-verified work is marked complete. Multiplayer below is a designed milestone, not a live service.
+Status is deliberately conservative. Code-only milestones may be marked complete while deployment and device acceptance remain unchecked. The room server is not live until the separate Free-plan deployment has been completed.
 
 ## v0.1.0 — playable foundation (CI verified)
 
@@ -25,17 +25,18 @@ Status is deliberately conservative. Only implemented and CI-verified work is ma
 
 ## v0.3.0 — friends-only multiplayer (Creative co-op)
 
-- [ ] Colyseus Node.js authoritative server in a separate deployable folder/service
-- [ ] Private four-player rooms; no public room browser or random matchmaking
-- [ ] Cryptographically random, expiring and revocable invitations
-- [ ] Host approval before guests can interact
-- [ ] Fixed safe display-name list, no open text or voice chat
-- [ ] Player presence, validated movement and interpolation
-- [ ] Shared block break/place with server-side validation
-- [ ] Host lock, kick, close room and graceful reconnect
-- [ ] Server-side save/load for the owner's shared world
+- [x] Cloudflare Worker + SQLite-backed Durable Object room service code
+- [x] Private four-player rooms; no public room browser or random matchmaking
+- [x] Cryptographically random, hashed invitation tokens with expiry and use limits
+- [x] One-time connection ticket and host approval before guests can interact
+- [x] Fixed safe display-name list, no open text or voice chat
+- [x] Bounded/rate-limited player presence updates and simple remote avatars
+- [x] Shared block break/place with server validation and persisted room state
+- [x] Host lock, kick, close room and automatic data expiry
+- [ ] Deploy the Worker to the owner's Cloudflare Free account
 - [ ] Two-client integration tests and physical iPad/Windows playtest
-- [ ] Select a server host only after tests; no paid hosting without owner approval
+- [ ] Reconnect flow, stronger movement authority and automated security tests
+- [ ] Survival co-op with server-owned inventory/crafting
 
 ## v0.4.0 — Survival and crafting
 
