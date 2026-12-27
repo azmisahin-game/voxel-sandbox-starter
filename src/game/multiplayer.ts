@@ -68,7 +68,7 @@ function encodeCode(value: unknown): string {
   const bytes = new TextEncoder().encode(JSON.stringify(value));
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 function decodeCode(value: string): unknown {
@@ -188,7 +188,6 @@ export class MultiplayerClient {
   private playerName = "";
   private roomSeed = 1337;
   private blocks: BlockRecord[] = [];
-  private hostPosition: PlayerPosition | null = null;
   private hostSessions = new Map<string, HostSession>();
   private players = new Map<string, RoomPlayer>();
   private guestSession: GuestSession | null = null;
@@ -248,10 +247,10 @@ export class MultiplayerClient {
   async createInviteLink(): Promise<string> {
     if (!this.host) throw new Error("Önce sunucusuz bir oda oluştur.");
     if (this.locked) throw new Error("Oda kilitli. Önce odanın kilidini aç.");
-    const activeGuests = [...this.players.values()].filter((player) =>
-      player.role === "guest" && (player.status === "pending" || player.status === "approved")
+    const liveInvites = [...this.hostSessions.values()].filter((session) =>
+      session.pc.connectionState !== "closed" && session.pc.connectionState !== "failed"
     ).length;
-    if (activeGuests + this.hostSessions.size >= MAX_PLAYERS - 1) {
+    if (liveInvites >= MAX_PLAYERS - 1) {
       throw new Error("Bu oda dört kişilik. Yeni davet için yer yok.");
     }
 
@@ -469,7 +468,9 @@ export class MultiplayerClient {
 
   private markPeerDisconnected(sessionId: string): void {
     const session = this.hostSessions.get(sessionId);
-    if (!session?.playerId) return;
+    if (!session) return;
+    this.hostSessions.delete(sessionId);
+    if (!session.playerId) return;
     const player = this.players.get(session.playerId);
     if (player && player.status !== "kicked") {
       player.status = "disconnected";
@@ -539,8 +540,10 @@ export class MultiplayerClient {
     if (!player || player.role !== "guest") return;
     player.status = "kicked";
     player.position = null;
-    const session = [...this.hostSessions.values()].find((item) => item.playerId === playerId);
-    if (session) {
+    const entry = [...this.hostSessions.entries()].find(([, item]) => item.playerId === playerId);
+    if (entry) {
+      const [sessionId, session] = entry;
+      this.hostSessions.delete(sessionId);
       sendChannel(session.channel, { type: "room:kicked" });
       session.channel.close();
       session.pc.close();
@@ -589,7 +592,6 @@ export class MultiplayerClient {
     this.guestSession = null;
     this.players.clear();
     this.blocks = [];
-    this.hostPosition = null;
     this.roomSeed = 1337;
     this.playerId = "";
     this.playerName = "";
