@@ -11,7 +11,8 @@ All notable project changes will be recorded here.
 - Local world save/load and JSON backup import/export.
 - PWA shell, GitHub Actions CI and GitHub Pages deployment workflow.
 - Initial automated tests and device test plan.
-- Replaced the hosted multiplayer-room prototype with direct WebRTC data channels that do not require an application server, signaling provider, STUN/TURN service or paid account.
-- Added invitation links, guest answer codes, host approval, a four-player cap, player presence, shared block edits and host room controls for same-Wi-Fi play.
-- Documented the key boundary: this service-free mode is local-network co-op, not guaranteed cross-Internet play.
-- Physical iPad/Windows multiplayer acceptance testing remains outstanding.
+- Replaced manual same-Wi-Fi SDP code exchange with PeerJS-based quick-play matchmaking.
+- Added automatic room scanning, browser-hosted rooms, a four-player cap, basic movement/presence sync and shared block updates.
+- Added a solo-only start option and clear notice that public quick-play may include strangers.
+- No chat, voice, accounts, ads or user profiles are included.
+- Physical iPad/Windows cross-network acceptance testing remains outstanding.
