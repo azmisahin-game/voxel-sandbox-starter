@@ -22,6 +22,7 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [x] Selective material-batch rebuild for faster block edits
 - [x] Eight-slot hotbar layout on small screens
 - [x] First horizontal collision layer for trees and placed blocks
+- [x] Hold-to-glide movement after jumping on desktop and touch
 - [x] Five collectible star shards across the biomes
 - [x] Shared multiplayer shard discoveries and local solo quest progress
 - [ ] Chunk streaming beyond the starter island
