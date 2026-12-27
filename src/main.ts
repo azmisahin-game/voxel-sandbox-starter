@@ -4,7 +4,7 @@ import { BlockWorld } from './game/BlockWorld';
 import { PlayerController } from './game/PlayerController';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
-import { MultiplayerClient, hasSavedHostRoom, isMultiplayerConfigured, pickSafePlayerName, readRoomInviteFromHash, type RoomMessage, type RoomPlayer } from './game/multiplayer';
+import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, readRoomInviteFromHash, type RoomMessage, type RoomPlayer } from './game/multiplayer';
 import './style.css';
 
 const $ = <T extends HTMLElement>(selector:string):T => {
@@ -27,6 +27,10 @@ const friendsCreate=$('#friends-create') as HTMLButtonElement;
 const friendsResume=$('#friends-resume') as HTMLButtonElement;
 const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
+const friendsAnswerArea=$('#friends-answer-area');
+const friendsAnswerCode=$('#friends-answer-code') as HTMLTextAreaElement;
+const friendsHostAnswerArea=$('#friends-host-answer-area');
+const friendsHostAnswer=$('#friends-host-answer') as HTMLTextAreaElement;
 const friendsPlayersArea=$('#friends-players-area');
 const friendsPlayerList=$('#friends-player-list');
 const friendsNewInvite=$('#friends-new-invite') as HTMLButtonElement;
@@ -192,7 +196,7 @@ function handleRoomMessage(event:RoomMessage):void {
   } else if(event.type==='room:closed') {
     multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda sahibi dünyayı kapattı.';friendsCreate.hidden=false;friendsInviteArea.hidden=true;
   } else if(event.type==='connection:closed'||event.type==='connection:error') {
-    friendsStatus.textContent='Oda bağlantısı kesildi. Tekrar bağlanmak için davet bağlantısını aç.';
+    friendsStatus.textContent=typeof event.message==='string'?event.message:'Arkadaş bağlantısı kapandı. Yeni bir davet oluşturabilirsin.';
   } else if(event.type==='error'&&typeof event.message==='string') {
     friendsStatus.textContent=event.message;
   }
@@ -263,19 +267,31 @@ $('#touch-jump').addEventListener('pointerdown',event=>{event.preventDefault();p
 
 $('#friends-room').addEventListener('click',()=>{
   friendsPanel.hidden=false;
+  friendsResume.hidden=true;
   if(!isMultiplayerConfigured()) {
-    friendsStatus.textContent='Ücretsiz oda sunucusu henüz yayınlanmadı. Kurulum adımları tamamlandığında bu düğme çalışacak.';
-    friendsCreate.disabled=true;friendsResume.hidden=true;
+    friendsStatus.textContent='Bu tarayıcı doğrudan arkadaş bağlantısını desteklemiyor. Güncel iPad Safari, Chrome veya Edge kullan.';
+    friendsCreate.disabled=true;
+    friendsCreate.hidden=false;
+    friendsPlayersArea.hidden=true;
+    friendsAnswerArea.hidden=true;
+    friendsHostAnswerArea.hidden=true;
   } else if(multiplayer.isConnected) {
-    friendsStatus.textContent='Özel odan açık. Arkadaşların bağlantıyla katılabilir; önce sen onaylamalısın.';
-    friendsCreate.hidden=true;friendsResume.hidden=true;
+    friendsStatus.textContent=multiplayer.isHost
+      ?'Odan açık. Arkadaşlarınla aynı Wi-Fi ağında olun. Davet bağlantısı gönder; arkadaşın oluşturduğu katılım kodunu aşağıya yapıştır.'
+      :'Oda bağlantın açık. Oda sahibinin onayıyla birlikte inşa edebilirsiniz.';
+    friendsCreate.hidden=true;
+    friendsResume.hidden=true;
     friendsPlayersArea.hidden=false;
-  } else if(hasSavedHostRoom()) {
-    friendsStatus.textContent='Bu cihazda önceki özel dünyan kayıtlı. Aynı dünyayı yeniden açabilirsin.';
-    friendsCreate.hidden=true;friendsResume.hidden=false;friendsResume.disabled=false;
-    friendsInviteArea.hidden=true;
+    friendsAnswerArea.hidden=true;
+    friendsHostAnswerArea.hidden=!multiplayer.isHost;
   } else {
-    friendsCreate.hidden=false;friendsCreate.disabled=false;friendsResume.hidden=true;
+    friendsCreate.hidden=false;
+    friendsCreate.disabled=false;
+    friendsResume.hidden=true;
+    friendsInviteArea.hidden=true;
+    friendsAnswerArea.hidden=true;
+    friendsHostAnswerArea.hidden=true;
+    friendsPlayersArea.hidden=true;
   }
 });
 friendsCreate.addEventListener('click',async()=>{
@@ -284,7 +300,8 @@ friendsCreate.addEventListener('click',async()=>{
   try {
     const inviteUrl=await multiplayer.createRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName());
     friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;friendsCreate.hidden=true;friendsResume.hidden=true;
-    friendsPlayersArea.hidden=false;friendsStatus.textContent='Odan hazır. Bağlantıyı en fazla üç arkadaşına gönder. Katılanları burada onaylayabilirsin.';
+    friendsAnswerArea.hidden=true;friendsHostAnswerArea.hidden=false;
+    friendsPlayersArea.hidden=false;friendsStatus.textContent='Sunucusuz odan hazır. Arkadaşınla aynı Wi-Fi ağına bağlanın. Davet bağlantısını gönder; ondan gelen katılım kodunu aşağıya yapıştırıp bağla.';
   } catch(error) {
     friendsStatus.textContent=error instanceof Error?error.message:'Oda oluşturulamadı.';
     friendsCreate.disabled=false;
@@ -296,7 +313,7 @@ friendsResume.addEventListener('click',async()=>{
     await multiplayer.resumeHostRoom(pickSafePlayerName());
     friendsInviteArea.hidden=true;
     friendsResume.hidden=true;friendsCreate.hidden=true;friendsPlayersArea.hidden=false;
-    friendsStatus.textContent='Özel dünyan geri yüklendi. Yeni davet oluşturmak için aşağıdaki düğmeyi kullanabilirsin.';
+    friendsStatus.textContent='Bu sürümde sunucusuz oda yalnızca oda sahibi oyunda açık kaldığı sürece yaşar.';
   } catch(error) {
     friendsStatus.textContent=error instanceof Error?error.message:'Özel dünya açılamadı.';
     friendsResume.disabled=false;
@@ -307,7 +324,7 @@ friendsNewInvite.addEventListener('click',async()=>{
   try {
     const inviteUrl=await multiplayer.createInviteLink();
     friendsInviteLink.value=inviteUrl;friendsInviteArea.hidden=false;
-    friendsStatus.textContent='Yeni davet bağlantın hazır. Bu bağlantı 24 saat geçerlidir.';
+    friendsStatus.textContent='Yeni davet bağlantın hazır. Arkadaşın aynı Wi-Fi ağına bağlı olmalı; oluşturduğu katılım kodunu sana geri gönderecek.';
   } catch(error) {
     friendsStatus.textContent=error instanceof Error?error.message:'Davet bağlantısı oluşturulamadı.';
   } finally {
@@ -330,16 +347,39 @@ if(incomingInvite) {
   joinInviteButton.hidden=false;
   joinInviteButton.addEventListener('click',async()=>{
     joinInviteButton.disabled=true;friendsPanel.hidden=false;friendsCreate.hidden=true;
-    friendsStatus.textContent='Davet kontrol ediliyor…';
+    friendsStatus.textContent='Doğrudan bağlantı hazırlanıyor…';
     try {
-      await multiplayer.joinRoom(incomingInvite,pickSafePlayerName());
-      friendsStatus.textContent='Oda sahibinin onayı bekleniyor.';
+      const answerCode=await multiplayer.joinRoom(incomingInvite,pickSafePlayerName());
+      friendsAnswerCode.value=answerCode;
+      friendsAnswerArea.hidden=false;
+      friendsHostAnswerArea.hidden=true;
+      friendsStatus.textContent='Katılım kodun hazır. Kodu kopyalayıp oda sahibine gönder. İkiniz de aynı Wi-Fi ağında kalın; oda sahibi kodu kabul edince bağlanacaksınız.';
     } catch(error) {
       friendsStatus.textContent=error instanceof Error?error.message:'Odaya katılınamadı.';
       joinInviteButton.disabled=false;friendsCreate.hidden=true;
     }
   });
 }
+$('#friends-copy-answer').addEventListener('click',()=>{
+  if(!friendsAnswerCode.value) return;
+  void navigator.clipboard.writeText(friendsAnswerCode.value)
+    .then(()=>message('Katılım kodu kopyalandı.'))
+    .catch(()=>{friendsAnswerCode.focus();friendsAnswerCode.select();message('Kodu seçip kopyalayabilirsin.');});
+});
+$('#friends-accept-answer').addEventListener('click',async()=>{
+  if(!friendsHostAnswer.value.trim()) { message('Önce arkadaşının katılım kodunu yapıştır.'); return; }
+  const accept=$('#friends-accept-answer') as HTMLButtonElement;
+  accept.disabled=true;friendsStatus.textContent='Arkadaşın bağlanıyor…';
+  try {
+    await multiplayer.acceptAnswer(friendsHostAnswer.value);
+    friendsHostAnswer.value='';
+    friendsStatus.textContent='Bağlantı kuruluyor. Arkadaşın şimdi oda listesinde “Onay bekliyor” olarak görünecek.';
+  } catch(error) {
+    friendsStatus.textContent=error instanceof Error?error.message:'Katılım kodu kabul edilemedi.';
+  } finally {
+    accept.disabled=false;
+  }
+});
 
 const joystick=$('#joystick');
 const knob=$('#joystick-knob');
