@@ -1,4 +1,4 @@
-import { DataConnection, Peer } from "peerjs";
+import { Peer, type DataConnection } from "peerjs";
 import { isBlockType } from "./blockTypes";
 
 export const SAFE_PLAYER_NAMES = [
@@ -237,7 +237,7 @@ export class MultiplayerClient {
 
   private joinExistingRoom(slot: number): Promise<void> {
     return new Promise((resolve, reject) => {
-      const peer = new Peer(PEER_OPTIONS);
+      const peer = new Peer(undefined, PEER_OPTIONS);
       this.peer = peer;
       let advancing = false;
       let settled = false;
@@ -288,15 +288,8 @@ export class MultiplayerClient {
           this.onMessage?.(message);
         });
 
-        connection.on("error", (error) => {
-          if (error.type === "peer-unavailable" || error.type === "network" || error.type === "webrtc") {
-            advance(new Error("Oyun odası bağlantısı kurulamadı."));
-          } else if (!settled) {
-            advancing = true;
-            peer.destroy();
-            if (this.peer === peer) this.peer = null;
-            reject(new Error("Oyun odasına bağlanılamadı."));
-          }
+        connection.on("error", () => {
+          if (!settled) advance(new Error("Oyun odası bağlantısı kurulamadı."));
         });
 
         connection.on("close", () => {
