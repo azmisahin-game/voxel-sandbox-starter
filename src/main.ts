@@ -73,6 +73,7 @@ interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
 const multiplayer=new MultiplayerClient();
 const incomingInvite=readRoomInviteFromHash();
 let lastMovementSent=0;
+let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
 type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number};
 const remoteAvatars=new Map<string,RemoteAvatar>();
 
@@ -164,7 +165,10 @@ function handleRoomMessage(event:RoomMessage):void {
     friendsPanel.hidden=false;
     friendsPlayersArea.hidden=true;
   } else if(event.type==='room:approved') {
-    if(Array.isArray(event.blocks)&&typeof event.seed==='number') {
+    if(typeof event.seed==='number'&&Number.isInteger(event.totalChunks)&&Number(event.totalChunks)>0) {
+      incomingWorldTransfer={seed:event.seed,totalChunks:Number(event.totalChunks),chunks:new Map()};
+      friendsStatus.textContent='Ortak dünya yükleniyor…';
+    } else if(Array.isArray(event.blocks)&&typeof event.seed==='number') {
       const blocks=event.blocks as BlockRecord[];
       world.load(blocks,event.seed);
       if(multiplayer.isHost) {
@@ -183,6 +187,26 @@ function handleRoomMessage(event:RoomMessage):void {
   } else if(event.type==='players') {
     if(Array.isArray(event.players)) updateFriendsPlayers(event.players as RoomPlayer[]);
     if(typeof event.locked==='boolean') friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
+  } else if(event.type==='world:chunk') {
+    if(!incomingWorldTransfer||!Number.isInteger(event.index)||!Array.isArray(event.blocks)) return;
+    const index=event.index as number;
+    if(index<0||index>=incomingWorldTransfer.totalChunks) return;
+    incomingWorldTransfer.chunks.set(index,event.blocks as BlockRecord[]);
+    if(incomingWorldTransfer.chunks.size===incomingWorldTransfer.totalChunks) {
+      const blocks:BlockRecord[]=[];
+      for(let part=0;part<incomingWorldTransfer.totalChunks;part++) {
+        const chunk=incomingWorldTransfer.chunks.get(part);
+        if(!chunk) return;
+        blocks.push(...chunk);
+      }
+      const seed=incomingWorldTransfer.seed;
+      incomingWorldTransfer=null;
+      world.load(blocks,seed);
+      player.restore({x:0,y:world.surfaceHeight(0,0)+2.1,z:0,yaw:0.4,pitch:-0.18});
+      friendsPanel.hidden=true;
+      startGame();
+      message('Arkadaşının dünyasına bağlandın. Birlikte inşa edebilirsiniz!');
+    }
   } else if(event.type==='block:edit') {
     const block=event.block as BlockRecord|undefined;
     if(block&&Number.isInteger(block.x)&&Number.isInteger(block.y)&&Number.isInteger(block.z)) {
