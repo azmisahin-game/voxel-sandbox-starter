@@ -40,14 +40,14 @@ type HostConnection = {
   lastEditAt: number;
 };
 
-const APP_ID = "little-realms-azmisahin-game-v1";
+const APP_ID = "little-realms-azmisahin-game-v2";
 const MAX_PLAYERS = 4;
 const MAX_ROOM_SLOTS = 12;
-const MAX_BLOCKS = 5_000;
+const MAX_BLOCKS = 9_000;
 const MAX_MESSAGE_LENGTH = 64_000;
-const MAX_WORLD_COORDINATE = 15;
+const MAX_WORLD_COORDINATE = 21;
 const ROOM_IDS = Array.from({ length: MAX_ROOM_SLOTS }, (_, index) =>
-  `lr-azmisahin-voxel-room-${String(index + 1).padStart(2, "0")}`,
+  `little-realms-azmisahin-game-2027-room-${String(index + 1).padStart(2, "0")}`,
 );
 
 // PeerJS Cloud brokers the initial handshake for free. Gameplay data travels
@@ -87,7 +87,7 @@ function safeBlock(value: unknown): value is BlockRecord {
   return Number.isInteger(block.x) && Number.isInteger(block.y) && Number.isInteger(block.z)
     && Math.abs(block.x ?? 999) <= MAX_WORLD_COORDINATE
     && Math.abs(block.z ?? 999) <= MAX_WORLD_COORDINATE
-    && (block.y ?? -999) >= -4 && (block.y ?? 999) <= 30
+    && (block.y ?? -999) >= -4 && (block.y ?? 999) <= 32
     && typeof block.type === "string" && isBlockType(block.type);
 }
 
@@ -353,7 +353,11 @@ export class MultiplayerClient {
 
       const playerId = typeof message.playerId === "string" && /^[a-f0-9-]{20,64}$/i.test(message.playerId)
         ? message.playerId : randomId();
-      const name = safeName(message.displayName) ? message.displayName : pickSafePlayerName();
+      const requestedName = safeName(message.displayName) ? message.displayName : pickSafePlayerName();
+      const occupiedNames = new Set([...this.players.values()].map((player) => player.name));
+      const name = occupiedNames.has(requestedName)
+        ? SAFE_PLAYER_NAMES.find((candidate) => !occupiedNames.has(candidate)) ?? requestedName
+        : requestedName;
       this.hostConnections.set(connection.peer, {
         connection,
         playerId,
