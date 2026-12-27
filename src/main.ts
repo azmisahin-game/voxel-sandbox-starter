@@ -499,7 +499,7 @@ function breakBlock():void {
   }
 }
 function placeBlock():void {
-  const placed=world.placeTargetRecord(camera,selectedBlock);
+  const placed=world.placeTargetRecord(camera,selectedBlock,player.snapshot());
   if(placed) {
     multiplayer.editBlock('place',placed);
     audio.play('place');
@@ -663,8 +663,26 @@ $('#import-file').addEventListener('change',async event=>{
   } catch { message('Bu dosya geçerli bir Little Realms dünya yedeği değil.'); }
   input.value='';
 });
-$('#touch-break').addEventListener('click',breakBlock);
-$('#touch-place').addEventListener('click',placeBlock);
+const touchBreak=$('#touch-break') as HTMLButtonElement;
+let mineRepeatTimer=0;
+const stopTouchMining=()=>{
+  if(mineRepeatTimer) window.clearInterval(mineRepeatTimer);
+  mineRepeatTimer=0;
+};
+touchBreak.addEventListener('pointerdown',event=>{
+  event.preventDefault();
+  touchBreak.setPointerCapture(event.pointerId);
+  breakBlock();
+  stopTouchMining();
+  mineRepeatTimer=window.setInterval(breakBlock,260);
+});
+touchBreak.addEventListener('pointerup',stopTouchMining);
+touchBreak.addEventListener('pointercancel',stopTouchMining);
+touchBreak.addEventListener('lostpointercapture',stopTouchMining);
+$('#touch-place').addEventListener('pointerdown',event=>{
+  event.preventDefault();
+  placeBlock();
+});
 const touchJump=$('#touch-jump') as HTMLButtonElement;
 let glidePointer:number|null=null;
 touchJump.addEventListener('pointerdown',event=>{
@@ -739,8 +757,14 @@ joystick.addEventListener('pointercancel',releaseJoystick);
 
 renderer.domElement.addEventListener('contextmenu',event=>event.preventDefault());
 renderer.domElement.addEventListener('mousedown',event=>{
-  if(event.button===2)placeBlock();
-  if(event.button===0&&document.pointerLockElement===renderer.domElement)breakBlock();
+  if(event.button===0) {
+    event.preventDefault();
+    breakBlock();
+  }
+  if(event.button===2) {
+    event.preventDefault();
+    placeBlock();
+  }
 });
 window.addEventListener('keydown',event=>{
   if(!artPanel.hidden) return;
@@ -788,6 +812,7 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
+    world.updateInteractionPreview(camera,selectedBlock,player.snapshot());
     if(player.consumeJumpEvent()) audio.play('jump');
     if(multiplayer.isApproved&&now-lastMovementSent>100) {
       multiplayer.sendMove(player.snapshot());lastMovementSent=now;
