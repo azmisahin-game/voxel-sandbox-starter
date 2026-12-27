@@ -6,7 +6,7 @@ import { BirthdayFestival } from './game/birthdayFestival';
 import { StarShardHunt, type StarShardId } from './game/starShards';
 import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
-import { CharacterAvatar } from './game/CharacterAvatar';
+import { CharacterAvatar, type CharacterAppearance } from './game/CharacterAvatar';
 import { GameAudio } from './game/audio';
 import { ArtStudio, ART_PALETTE } from './game/artStudio';
 import { loadWorld, saveWorld } from './game/storage';
@@ -51,6 +51,8 @@ const artPalette=$('#art-palette');
 const artWidth=$('#art-width') as HTMLInputElement;
 const artUndoButton=$('#art-undo') as HTMLButtonElement;
 const artClearButton=$('#art-clear') as HTMLButtonElement;
+const outfitSelect=$('#appearance-outfit') as HTMLSelectElement;
+const hairSelect=$('#appearance-hair') as HTMLSelectElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -111,7 +113,32 @@ const player=new PlayerController(
   (x,z)=>world.surfaceHeight(x,z),
   (x,z,feetY)=>world.isPlayerBlocked(x,z,feetY),
 );
-const localAvatar=new CharacterAvatar(scene,0);
+const APPEARANCE_STORAGE_KEY='little-realms-avatar-style-v1';
+function readAppearancePreference():CharacterAppearance {
+  try {
+    const value:unknown=JSON.parse(localStorage.getItem(APPEARANCE_STORAGE_KEY)??'null');
+    if(value&&typeof value==='object') {
+      const item=value as Partial<CharacterAppearance>;
+      if(Number.isInteger(item.palette)&&Number(item.palette)>=0&&Number(item.palette)<8
+        &&Number.isInteger(item.hair)&&Number(item.hair)>=0&&Number(item.hair)<3) {
+        return {palette:Number(item.palette),hair:Number(item.hair)};
+      }
+    }
+  } catch {
+    // Appearance preferences are optional.
+  }
+  return {palette:0,hair:0};
+}
+let selectedAppearance=readAppearancePreference();
+outfitSelect.value=String(selectedAppearance.palette);
+hairSelect.value=String(selectedAppearance.hair);
+function saveAppearancePreference():void {
+  try { localStorage.setItem(APPEARANCE_STORAGE_KEY,JSON.stringify(selectedAppearance)); } catch {
+    // The selected appearance remains active for this session if storage is unavailable.
+  }
+}
+const localAvatar=new CharacterAvatar(scene,selectedAppearance.palette);
+localAvatar.setHairStyle(selectedAppearance.hair);
 localAvatar.setPose(player.snapshot(),0.4);
 const audio=new GameAudio();
 let selectedBlock:BlockType=DEFAULT_BLOCK;
@@ -221,8 +248,9 @@ function clearRemoteAvatars():void {
 }
 function updateFriendsPlayers(players:RoomPlayer[]):void {
   const approvedPlayers=players.filter(item=>item.status==='approved');
-  const localIndex=approvedPlayers.findIndex(item=>item.id===multiplayer.currentPlayerId);
-  localAvatar.setPaletteIndex(localIndex<0?0:localIndex);
+  const localPlayer=approvedPlayers.find(item=>item.id===multiplayer.currentPlayerId);
+  localAvatar.setPaletteIndex(localPlayer?.appearance?.palette??selectedAppearance.palette);
+  localAvatar.setHairStyle(localPlayer?.appearance?.hair??selectedAppearance.hair);
   const visibleIds=new Set(approvedPlayers.filter(item=>item.id!==multiplayer.currentPlayerId).map(item=>item.id));
   for(const [id,avatar] of remoteAvatars) {
     if(!visibleIds.has(id)) {
@@ -237,7 +265,8 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     const target=new THREE.Vector3(item.position.x,item.position.y-2.15,item.position.z);
     let avatar=remoteAvatars.get(item.id);
     if(!avatar) {
-      const model=new CharacterAvatar(scene,paletteIndex);
+      const model=new CharacterAvatar(scene,item.appearance?.palette??paletteIndex);
+      model.setHairStyle(item.appearance?.hair??0);
       model.setPose(item.position,item.position.yaw);
       const nameTag=createPlayerNameTag(item.name);
       model.group.add(nameTag.sprite);
@@ -248,7 +277,8 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
       avatar.lastPosition.copy(target);
       avatar.target.copy(target);
       avatar.yaw=item.position.yaw;
-      avatar.model.setPaletteIndex(paletteIndex);
+      avatar.model.setPaletteIndex(item.appearance?.palette??paletteIndex);
+      avatar.model.setHairStyle(item.appearance?.hair??0);
     }
   }
   friendsPlayerList.textContent='';
@@ -488,7 +518,7 @@ $('#start-creative').addEventListener('click',()=>{
     return;
   }
   friendsStatus.textContent='Sana özel arkadaş odası açılıyor…';
-  void multiplayer.createPrivateRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName())
+  void multiplayer.createPrivateRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName(),selectedAppearance)
     .then(()=>message('Özel odan hazır. Davet bağlantısını arkadaşlarınla paylaş!'))
     .catch(error=>{
       friendsStatus.textContent=error instanceof Error?error.message:'Özel oda açılamadı.';
@@ -505,7 +535,7 @@ inviteJoinButton.addEventListener('click',()=>{
   startGame();
   artStudio.loadStrokes([]);
   friendsStatus.textContent='Arkadaşının özel odasına bağlanılıyor…';
-  void multiplayer.joinPrivateRoom(incomingInvite.peerId,incomingInvite.token,pickSafePlayerName())
+  void multiplayer.joinPrivateRoom(incomingInvite.peerId,incomingInvite.token,pickSafePlayerName(),selectedAppearance)
     .then(()=>message('Arkadaşının özel dünyasına katıldın!'))
     .catch(error=>{
       friendsPanel.hidden=false;
@@ -515,11 +545,27 @@ inviteJoinButton.addEventListener('click',()=>{
 });
 $('#start-solo').addEventListener('click',()=>{
   starShardHunt.reset();
+  localAvatar.setPaletteIndex(selectedAppearance.palette);
+  localAvatar.setHairStyle(selectedAppearance.hair);
   loadSoloShardProgress();
   loadSoloArt();
   updateQuestProgress();
   void audio.enable();
   startGame();
+});
+outfitSelect.addEventListener('change',()=>{
+  const palette=Number(outfitSelect.value);
+  if(!Number.isInteger(palette)||palette<0||palette>=8) return;
+  selectedAppearance={...selectedAppearance,palette};
+  localAvatar.setPaletteIndex(palette);
+  saveAppearancePreference();
+});
+hairSelect.addEventListener('change',()=>{
+  const hair=Number(hairSelect.value);
+  if(!Number.isInteger(hair)||hair<0||hair>=3) return;
+  selectedAppearance={...selectedAppearance,hair};
+  localAvatar.setHairStyle(hair);
+  saveAppearancePreference();
 });
 audioButton.addEventListener('click',()=>{
   const muted=!audio.isMuted;
