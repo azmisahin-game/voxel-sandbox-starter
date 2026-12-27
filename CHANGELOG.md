@@ -12,6 +12,7 @@ All notable project changes will be recorded here.
 - Added a first horizontal collision layer for trees and blocks placed at player height.
 - Added color-coded remote characters with floating display-name tags and resource cleanup.
 - Added a gentle hold-to-glide ability for desktop and touch players.
+- Added Pırıltı, a floating guide spirit with short in-world hints and a touch-friendly conversation prompt.
 - Improved movement synchronization cadence for smoother remote-player motion.
 - Added a date-gated local celebration scene and calendar tests.
 - Kept the four-player public quick-play room limit and PeerJS Cloud dependency; cross-network physical-device tests are still outstanding.
