@@ -1,3 +1,4 @@
+import { DataConnection, Peer } from "peerjs";
 import { isBlockType } from "./blockTypes";
 
 export const SAFE_PLAYER_NAMES = [
@@ -31,83 +32,51 @@ export type RoomMessage = {
   [key: string]: unknown;
 };
 
-export type RoomInvite = {
-  sessionId: string;
-  offer: RTCSessionDescriptionInit;
-};
-
 type BlockRecord = { x: number; y: number; z: number; type: string };
-type EncodedDescription = {
-  sessionId: string;
-  description: { type: RTCSdpType; sdp: string };
-};
-type HostSession = {
-  pc: RTCPeerConnection;
-  channel: RTCDataChannel;
-  playerId: string | null;
+type HostConnection = {
+  connection: DataConnection;
+  playerId: string;
   lastMoveAt: number;
   lastEditAt: number;
 };
-type GuestSession = {
-  pc: RTCPeerConnection;
-  channel: RTCDataChannel | null;
-};
 
+const APP_ID = "little-realms-azmisahin-game-v1";
 const MAX_PLAYERS = 4;
+const MAX_ROOM_SLOTS = 12;
 const MAX_BLOCKS = 5_000;
 const MAX_MESSAGE_LENGTH = 64_000;
-const MAX_INVITE_LENGTH = 24_000;
 const MAX_WORLD_COORDINATE = 15;
-const HOST_NAME = "Ev sahibi";
+const ROOM_IDS = Array.from({ length: MAX_ROOM_SLOTS }, (_, index) =>
+  `lr-azmisahin-voxel-room-${String(index + 1).padStart(2, "0")}`,
+);
+
+// PeerJS Cloud brokers the initial handshake for free. Gameplay data travels
+// directly over WebRTC when possible. Public PeerJS STUN/TURN fallbacks help
+// devices behind different home routers connect without a user-managed server.
+const PEER_OPTIONS = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      {
+        urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"],
+        username: "peerjs",
+        credential: "peerjsp",
+      },
+    ],
+  },
+};
 
 function randomId(): string {
   return crypto.randomUUID();
-}
-
-function encodeCode(value: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(value));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function decodeCode(value: string): unknown {
-  if (!value || value.length > MAX_INVITE_LENGTH || !/^[A-Za-z0-9_-]+$/.test(value)) {
-    throw new Error("Kod geçersiz veya çok uzun.");
-  }
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-  const binary = atob(padded);
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
-}
-
-function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
-  if (pc.iceGatheringState === "complete") return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const finish = (error?: Error) => {
-      window.clearTimeout(timeout);
-      pc.removeEventListener("icegatheringstatechange", check);
-      if (error) reject(error);
-      else resolve();
-    };
-    const check = () => {
-      if (pc.iceGatheringState === "complete") finish();
-    };
-    const timeout = window.setTimeout(
-      () => finish(new Error("Yerel bağlantı bilgisi hazırlanamadı. Wi-Fi bağlantını kontrol et.")),
-      12_000,
-    );
-    pc.addEventListener("icegatheringstatechange", check);
-  });
 }
 
 function safePosition(value: unknown): value is PlayerPosition {
   if (!value || typeof value !== "object") return false;
   const position = value as Partial<PlayerPosition>;
   return [position.x, position.y, position.z, position.yaw].every(Number.isFinite)
-    && Math.abs(position.x ?? 999) <= 15
-    && Math.abs(position.z ?? 999) <= 15
+    && Math.abs(position.x ?? 999) <= MAX_WORLD_COORDINATE
+    && Math.abs(position.z ?? 999) <= MAX_WORLD_COORDINATE
     && (position.y ?? 999) >= -5
     && (position.y ?? 999) <= 40;
 }
@@ -126,20 +95,25 @@ function safeName(value: unknown): value is string {
   return typeof value === "string" && SAFE_PLAYER_NAMES.includes(value as (typeof SAFE_PLAYER_NAMES)[number]);
 }
 
-function sendChannel(channel: RTCDataChannel, value: object): void {
-  if (channel.readyState !== "open") return;
-  const serialized = JSON.stringify(value);
-  if (serialized.length <= MAX_MESSAGE_LENGTH) channel.send(serialized);
-}
-
-function parseMessage(raw: unknown): RoomMessage | null {
-  if (typeof raw !== "string" || raw.length > MAX_MESSAGE_LENGTH) return null;
+function parseMessage(value: unknown): RoomMessage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const message = value as RoomMessage;
+  if (typeof message.type !== "string") return null;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || typeof (parsed as RoomMessage).type !== "string") return null;
-    return parsed as RoomMessage;
+    if (JSON.stringify(message).length > MAX_MESSAGE_LENGTH) return null;
   } catch {
     return null;
+  }
+  return message;
+}
+
+function sendChannel(connection: DataConnection, value: object): void {
+  if (connection.open) {
+    try {
+      connection.send(value);
+    } catch {
+      // A connection can close between the open check and send.
+    }
   }
 }
 
@@ -149,53 +123,32 @@ export function pickSafePlayerName(): string {
 }
 
 export function isMultiplayerConfigured(): boolean {
-  return typeof RTCPeerConnection !== "undefined" && typeof RTCDataChannel !== "undefined";
+  return typeof RTCPeerConnection !== "undefined";
 }
 
-/** Direct, host-led WebRTC rooms. No room server, account, STUN or TURN service is used.
- * This intentionally supports same-local-network play only; it does not promise Internet NAT traversal.
+/**
+ * Quick-play matchmaking over PeerJS Cloud.
+ * Each public room is hosted by the first player's browser and holds up to four
+ * people. The room is ephemeral: closing its host tab ends that room.
  */
-export function readRoomInviteFromHash(): RoomInvite | null {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const encoded = params.get("direct") || "";
-  if (!encoded) return null;
-  try {
-    const parsed = decodeCode(encoded) as Partial<EncodedDescription>;
-    if (typeof parsed.sessionId !== "string" || !/^[a-f0-9-]{20,64}$/i.test(parsed.sessionId)
-      || !parsed.description || parsed.description.type !== "offer"
-      || typeof parsed.description.sdp !== "string" || parsed.description.sdp.length > MAX_INVITE_LENGTH) {
-      return null;
-    }
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    return {
-      sessionId: parsed.sessionId,
-      offer: { type: "offer", sdp: parsed.description.sdp },
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function hasSavedHostRoom(): boolean {
-  return false;
-}
-
 export class MultiplayerClient {
+  private peer: Peer | null = null;
+  private guestConnection: DataConnection | null = null;
+  private hostConnections = new Map<string, HostConnection>();
+  private players = new Map<string, RoomPlayer>();
   private host = false;
-  private locked = false;
   private approved = false;
+  private locked = false;
   private playerId = "";
   private playerName = "";
   private roomSeed = 1337;
   private blocks: BlockRecord[] = [];
-  private hostSessions = new Map<string, HostSession>();
-  private players = new Map<string, RoomPlayer>();
-  private guestSession: GuestSession | null = null;
+  private roomSlot = 0;
   onMessage: ((message: RoomMessage) => void) | null = null;
 
   get isConnected(): boolean {
-    if (this.host) return true;
-    return this.guestSession?.channel?.readyState === "open";
+    if (this.host) return Boolean(this.peer?.open);
+    return Boolean(this.guestConnection?.open);
   }
 
   get isApproved(): boolean {
@@ -214,225 +167,232 @@ export class MultiplayerClient {
     return this.playerId;
   }
 
-  async createRoom(
+  async quickPlay(
     world: { seed: number; blocks: Array<BlockRecord> },
     displayName: string,
-  ): Promise<string> {
+  ): Promise<void> {
     this.reset();
     if (!isMultiplayerConfigured()) {
-      throw new Error("Bu tarayıcı doğrudan arkadaş bağlantısını desteklemiyor. Güncel Safari, Chrome veya Edge kullan.");
+      throw new Error("Bu tarayıcı çevrimiçi oyunu desteklemiyor. Güncel Safari, Chrome veya Edge kullan.");
     }
-    this.host = true;
-    this.approved = true;
-    this.playerId = randomId();
-    this.playerName = safeName(displayName) ? displayName : HOST_NAME;
-    this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
-    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
-    this.players.set(this.playerId, {
-      id: this.playerId,
-      name: this.playerName,
-      role: "host",
-      status: "approved",
-      position: null,
-    });
-    const invite = await this.createInviteLink();
-    this.publishPlayers();
-    return invite;
-  }
-
-  async resumeHostRoom(_displayName: string): Promise<void> {
-    throw new Error("Sunucusuz odalar yalnızca oda sahibi oyunda açık kaldığı sürece yaşar. Yeni bir oda oluştur.");
-  }
-
-  async createInviteLink(): Promise<string> {
-    if (!this.host) throw new Error("Önce sunucusuz bir oda oluştur.");
-    if (this.locked) throw new Error("Oda kilitli. Önce odanın kilidini aç.");
-    const liveInvites = [...this.hostSessions.values()].filter((session) =>
-      session.pc.connectionState !== "closed" && session.pc.connectionState !== "failed"
-    ).length;
-    if (liveInvites >= MAX_PLAYERS - 1) {
-      throw new Error("Bu oda dört kişilik. Yeni davet için yer yok.");
-    }
-
-    const sessionId = randomId();
-    // An empty ICE-server list is deliberate: peers connect directly on the same Wi-Fi.
-    const pc = new RTCPeerConnection({ iceServers: [] });
-    const channel = pc.createDataChannel("little-realms", { ordered: true });
-    const session: HostSession = {
-      pc,
-      channel,
-      playerId: null,
-      lastMoveAt: 0,
-      lastEditAt: 0,
-    };
-    this.hostSessions.set(sessionId, session);
-
-    channel.addEventListener("message", (event: MessageEvent<unknown>) => {
-      const message = parseMessage(event.data);
-      if (message) this.handleHostMessage(sessionId, message);
-    });
-    channel.addEventListener("close", () => this.markPeerDisconnected(sessionId));
-    pc.addEventListener("connectionstatechange", () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-        this.markPeerDisconnected(sessionId);
-      }
-    });
-
-    try {
-      await pc.setLocalDescription(await pc.createOffer());
-      await waitForIceGathering(pc);
-      const local = pc.localDescription;
-      if (!local?.sdp) throw new Error("Davet bilgisi oluşturulamadı.");
-      const code = encodeCode({
-        sessionId,
-        description: { type: local.type, sdp: local.sdp },
-      });
-      const link = new URL(window.location.href);
-      link.hash = new URLSearchParams({ direct: code }).toString();
-      return link.toString();
-    } catch (error) {
-      this.hostSessions.delete(sessionId);
-      pc.close();
-      throw error;
-    }
-  }
-
-  async joinRoom(invite: RoomInvite, displayName: string): Promise<string> {
-    this.reset();
-    if (!isMultiplayerConfigured()) {
-      throw new Error("Bu tarayıcı doğrudan arkadaş bağlantısını desteklemiyor.");
-    }
-    this.host = false;
     this.playerId = randomId();
     this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
-    const pc = new RTCPeerConnection({ iceServers: [] });
-    const guest: GuestSession = { pc, channel: null };
-    this.guestSession = guest;
+    this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
+    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
+    await this.tryRoomSlot(0);
+  }
 
-    pc.addEventListener("datachannel", (event: RTCDataChannelEvent) => {
-      guest.channel = event.channel;
-      event.channel.addEventListener("open", () => {
-        sendChannel(event.channel, {
-          type: "hello",
-          playerId: this.playerId,
-          displayName: this.playerName,
+  private tryRoomSlot(slot: number): Promise<void> {
+    if (slot >= ROOM_IDS.length) {
+      return Promise.reject(new Error("Şu an bütün oyun odaları dolu. Biraz sonra yeniden dene."));
+    }
+
+    return new Promise((resolve, reject) => {
+      const roomId = ROOM_IDS[slot];
+      const candidate = new Peer(roomId, PEER_OPTIONS);
+      this.peer = candidate;
+      let settled = false;
+
+      candidate.on("open", () => {
+        if (settled) return;
+        settled = true;
+        this.host = true;
+        this.approved = true;
+        this.roomSlot = slot;
+        this.players.set(this.playerId, {
+          id: this.playerId,
+          name: this.playerName,
+          role: "host",
+          status: "approved",
+          position: null,
         });
+        candidate.on("connection", (connection) => this.attachHostConnection(connection));
+        candidate.on("disconnected", () => {
+          this.onMessage?.({
+            type: "connection:error",
+            message: "Oyun bağlantısı koptu. Sayfayı yenileyerek tekrar eşleşebilirsin.",
+          });
+        });
+        this.publishPlayers();
+        this.onMessage?.({ type: "room:host-ready", roomSlot: slot + 1 });
+        resolve();
       });
-      event.channel.addEventListener("message", (messageEvent: MessageEvent<unknown>) => {
-        const message = parseMessage(messageEvent.data);
-        if (!message) return;
-        if (message.type === "room:approved") this.approved = true;
-        if (message.type === "room:waiting") this.approved = false;
-        if (message.type === "room:kicked" || message.type === "room:closed") {
-          this.approved = false;
-          guest.channel?.close();
-          guest.pc.close();
+
+      candidate.on("error", (error) => {
+        if (settled) return;
+        if (error.type === "unavailable-id") {
+          settled = true;
+          candidate.destroy();
+          this.peer = null;
+          this.joinExistingRoom(slot).then(resolve, reject);
+          return;
         }
-        this.onMessage?.(message);
-      });
-      event.channel.addEventListener("close", () => {
-        this.approved = false;
-        this.onMessage?.({ type: "connection:closed" });
+        settled = true;
+        candidate.destroy();
+        this.peer = null;
+        reject(new Error("Çevrimiçi eşleştirme hizmetine bağlanılamadı. Tek kişilik oyun devam edebilir."));
       });
     });
-    pc.addEventListener("connectionstatechange", () => {
-      if (pc.connectionState === "failed") {
-        this.onMessage?.({
-          type: "connection:error",
-          message: "Cihazlar birbirini bulamadı. İki cihazın da aynı Wi-Fi ağına bağlı olduğundan emin olun.",
+  }
+
+  private joinExistingRoom(slot: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const peer = new Peer(PEER_OPTIONS);
+      this.peer = peer;
+      let advancing = false;
+      let settled = false;
+
+      const advance = (reason?: Error) => {
+        if (advancing || settled) return;
+        advancing = true;
+        this.guestConnection?.close();
+        this.guestConnection = null;
+        peer.destroy();
+        if (this.peer === peer) this.peer = null;
+        this.tryRoomSlot(slot + 1).then(resolve, (error: unknown) => {
+          reject(error instanceof Error ? error : reason ?? new Error("Oyun odası bulunamadı."));
         });
-      }
-    });
+      };
 
-    try {
-      await pc.setRemoteDescription(invite.offer);
-      await pc.setLocalDescription(await pc.createAnswer());
-      await waitForIceGathering(pc);
-      const local = pc.localDescription;
-      if (!local?.sdp) throw new Error("Katılım kodu oluşturulamadı.");
-      return encodeCode({
-        sessionId: invite.sessionId,
-        description: { type: local.type, sdp: local.sdp },
+      peer.on("open", () => {
+        const connection = peer.connect(ROOM_IDS[slot]!, {
+          reliable: true,
+          serialization: "json",
+          metadata: { app: APP_ID, version: 1 },
+        });
+        this.guestConnection = connection;
+
+        connection.on("open", () => {
+          sendChannel(connection, {
+            type: "hello",
+            app: APP_ID,
+            playerId: this.playerId,
+            displayName: this.playerName,
+          });
+        });
+
+        connection.on("data", (raw: unknown) => {
+          const message = parseMessage(raw);
+          if (!message) return;
+          if (message.type === "room:full") {
+            advance(new Error("Oda dolu."));
+            return;
+          }
+          if (message.type === "room:approved") {
+            if (typeof message.playerId === "string") this.playerId = message.playerId;
+            this.host = false;
+            this.approved = true;
+            settled = true;
+            this.roomSlot = slot;
+          }
+          this.onMessage?.(message);
+        });
+
+        connection.on("error", (error) => {
+          if (error.type === "peer-unavailable" || error.type === "network" || error.type === "webrtc") {
+            advance(new Error("Oyun odası bağlantısı kurulamadı."));
+          } else if (!settled) {
+            advancing = true;
+            peer.destroy();
+            if (this.peer === peer) this.peer = null;
+            reject(new Error("Oyun odasına bağlanılamadı."));
+          }
+        });
+
+        connection.on("close", () => {
+          if (this.approved && !this.host) {
+            this.approved = false;
+            this.onMessage?.({ type: "connection:closed" });
+          }
+        });
       });
-    } catch (error) {
-      this.disconnect();
-      throw error;
-    }
-  }
 
-  async acceptAnswer(answerCode: string): Promise<void> {
-    if (!this.host) throw new Error("Katılım kodunu yalnızca oda sahibi kabul edebilir.");
-    let parsed: Partial<EncodedDescription>;
-    try {
-      parsed = decodeCode(answerCode.trim()) as Partial<EncodedDescription>;
-    } catch {
-      throw new Error("Katılım kodu okunamadı. Arkadaşının gönderdiği kodun tamamını yapıştır.");
-    }
-    if (typeof parsed.sessionId !== "string" || !parsed.description
-      || parsed.description.type !== "answer" || typeof parsed.description.sdp !== "string") {
-      throw new Error("Bu kod bir arkadaş katılım kodu değil.");
-    }
-    const session = this.hostSessions.get(parsed.sessionId);
-    if (!session) throw new Error("Bu davete ait bağlantı bulunamadı. Yeni bir davet bağlantısı oluştur.");
-    await session.pc.setRemoteDescription({
-      type: "answer",
-      sdp: parsed.description.sdp,
+      peer.on("error", (error) => {
+        if (settled || advancing) return;
+        advancing = true;
+        peer.destroy();
+        if (this.peer === peer) this.peer = null;
+        reject(new Error(`Çevrimiçi bağlantı kurulamadı: ${error.type}`));
+      });
     });
   }
 
-  private handleHostMessage(sessionId: string, message: RoomMessage): void {
-    const session = this.hostSessions.get(sessionId);
-    if (!session) return;
+  private attachHostConnection(connection: DataConnection): void {
+    if (connection.metadata?.app !== APP_ID) {
+      connection.close();
+      return;
+    }
+
+    connection.on("data", (raw: unknown) => {
+      const message = parseMessage(raw);
+      if (!message) return;
+      this.handleHostMessage(connection, message);
+    });
+
+    connection.on("close", () => this.removeHostConnection(connection.peer));
+    connection.on("error", () => this.removeHostConnection(connection.peer));
+  }
+
+  private handleHostMessage(connection: DataConnection, message: RoomMessage): void {
+    const session = this.hostConnections.get(connection.peer);
 
     if (message.type === "hello") {
-      if (session.playerId) return;
+      if (session) return;
       if (this.locked) {
-        sendChannel(session.channel, { type: "error", message: "Oda yeni katılımlara kapalı." });
-        session.channel.close();
+        sendChannel(connection, { type: "error", message: "Bu oyun odası yeni oyunculara kapalı." });
+        connection.close();
         return;
       }
-      const activeGuests = [...this.players.values()].filter((player) =>
-        player.role === "guest" && (player.status === "pending" || player.status === "approved")
-      ).length;
-      if (activeGuests >= MAX_PLAYERS - 1) {
-        sendChannel(session.channel, { type: "error", message: "Oda dolu. En fazla dört kişi oynayabilir." });
-        session.channel.close();
+      if (this.players.size >= MAX_PLAYERS) {
+        sendChannel(connection, { type: "room:full" });
+        connection.close();
         return;
       }
+
       const playerId = typeof message.playerId === "string" && /^[a-f0-9-]{20,64}$/i.test(message.playerId)
         ? message.playerId : randomId();
       const name = safeName(message.displayName) ? message.displayName : pickSafePlayerName();
-      session.playerId = playerId;
+      this.hostConnections.set(connection.peer, {
+        connection,
+        playerId,
+        lastMoveAt: 0,
+        lastEditAt: 0,
+      });
       this.players.set(playerId, {
         id: playerId,
         name,
         role: "guest",
-        status: "pending",
+        status: "approved",
         position: null,
       });
-      sendChannel(session.channel, { type: "room:waiting", playerId });
+
+      this.sendWorldSnapshot(connection, playerId);
       this.publishPlayers();
       return;
     }
 
-    const player = session.playerId ? this.players.get(session.playerId) : null;
+    if (!session) return;
+    const player = this.players.get(session.playerId);
     if (!player || player.status !== "approved") return;
 
     if (message.type === "player:move") {
       if (!safePosition(message.position)) return;
       const now = Date.now();
-      if (now - session.lastMoveAt < 100) return;
-      const next = message.position;
+      if (now - session.lastMoveAt < 90) return;
       if (player.position) {
         const elapsed = Math.max((now - session.lastMoveAt) / 1000, 0.1);
-        const distance = Math.hypot(next.x - player.position.x, next.y - player.position.y, next.z - player.position.z);
+        const distance = Math.hypot(
+          Number(message.position.x) - player.position.x,
+          Number(message.position.y) - player.position.y,
+          Number(message.position.z) - player.position.z,
+        );
         if (distance > 9 * elapsed + 0.8) return;
       }
       player.position = {
-        x: next.x,
-        y: next.y,
-        z: next.z,
-        yaw: Math.max(-Math.PI * 4, Math.min(Math.PI * 4, next.yaw)),
+        x: message.position.x,
+        y: message.position.y,
+        z: message.position.z,
+        yaw: Math.max(-Math.PI * 4, Math.min(Math.PI * 4, message.position.yaw)),
       };
       session.lastMoveAt = now;
       this.publishPlayers();
@@ -445,9 +405,14 @@ export class MultiplayerClient {
       const now = Date.now();
       if (now - session.lastEditAt < 100 || (action !== "place" && action !== "remove") || !safeBlock(block)) return;
       const position = player.position;
-      if (!position || Math.hypot(block.x - position.x, block.y - position.y, block.z - position.z) > 8.5) return;
-      const key = (value: BlockRecord) => `${value.x},${value.y},${value.z}`;
-      const index = this.blocks.findIndex((value) => key(value) === key(block));
+      if (!position || Math.hypot(
+        block.x - position.x,
+        block.y - position.y,
+        block.z - position.z,
+      ) > 8.5) return;
+
+      const key = (item: BlockRecord) => `${item.x},${item.y},${item.z}`;
+      const index = this.blocks.findIndex((item) => key(item) === key(block));
       if (action === "remove") {
         if (index < 0) return;
         this.blocks.splice(index, 1);
@@ -457,37 +422,50 @@ export class MultiplayerClient {
       }
       session.lastEditAt = now;
       this.onMessage?.({ type: "block:edit", action, block });
-      for (const other of this.hostSessions.values()) {
-        if (other !== session && other.playerId && this.players.get(other.playerId)?.status === "approved") {
-          sendChannel(other.channel, { type: "block:edit", action, block });
+      for (const other of this.hostConnections.values()) {
+        if (other.connection !== connection && this.players.get(other.playerId)?.status === "approved") {
+          sendChannel(other.connection, { type: "block:edit", action, block });
         }
       }
     }
-    // There is deliberately no chat, voice, arbitrary relay or public matchmaking protocol.
+    // No arbitrary message relay, chat, voice or direct-message protocol.
   }
 
-  private markPeerDisconnected(sessionId: string): void {
-    const session = this.hostSessions.get(sessionId);
-    if (!session) return;
-    this.hostSessions.delete(sessionId);
-    if (!session.playerId) return;
-    const player = this.players.get(session.playerId);
-    if (player && player.status !== "kicked") {
-      player.status = "disconnected";
-      player.position = null;
-      this.publishPlayers();
+  private sendWorldSnapshot(connection: DataConnection, playerId: string): void {
+    const chunkSize = 120;
+    const totalChunks = Math.max(1, Math.ceil(this.blocks.length / chunkSize));
+    sendChannel(connection, {
+      type: "room:approved",
+      playerId,
+      seed: this.roomSeed,
+      totalChunks,
+      roomSlot: this.roomSlot + 1,
+    });
+    for (let index = 0; index < totalChunks; index += 1) {
+      sendChannel(connection, {
+        type: "world:chunk",
+        index,
+        totalChunks,
+        blocks: this.blocks.slice(index * chunkSize, (index + 1) * chunkSize),
+      });
     }
+  }
+
+  private removeHostConnection(peerId: string): void {
+    const session = this.hostConnections.get(peerId);
+    if (!session) return;
+    this.hostConnections.delete(peerId);
+    this.players.delete(session.playerId);
+    this.publishPlayers();
   }
 
   private publishPlayers(): void {
     const allPlayers = [...this.players.values()].map((player) => ({ ...player }));
     this.onMessage?.({ type: "players", players: allPlayers, locked: this.locked });
-    for (const session of this.hostSessions.values()) {
-      if (!session.playerId || session.channel.readyState !== "open") continue;
-      const visible = allPlayers.filter((player) =>
-        player.status === "approved" || player.id === session.playerId
-      );
-      sendChannel(session.channel, { type: "players", players: visible, locked: this.locked });
+    for (const session of this.hostConnections.values()) {
+      if (session.connection.open) {
+        sendChannel(session.connection, { type: "players", players: allPlayers, locked: this.locked });
+      }
     }
   }
 
@@ -496,116 +474,85 @@ export class MultiplayerClient {
       const hostPlayer = this.players.get(this.playerId);
       if (hostPlayer) hostPlayer.position = position;
       this.publishPlayers();
-    } else if (this.guestSession?.channel) {
-      sendChannel(this.guestSession.channel, { type: "player:move", position });
+    } else if (this.guestConnection) {
+      sendChannel(this.guestConnection, { type: "player:move", position });
     }
   }
 
   editBlock(action: "place" | "remove", block: BlockRecord): void {
     if (this.host) {
-      const key = (value: BlockRecord) => `${value.x},${value.y},${value.z}`;
-      const index = this.blocks.findIndex((value) => key(value) === key(block));
+      const key = (item: BlockRecord) => `${item.x},${item.y},${item.z}`;
+      const index = this.blocks.findIndex((item) => key(item) === key(block));
       if (action === "remove" && index >= 0) this.blocks.splice(index, 1);
       if (action === "place" && index < 0 && this.blocks.length < MAX_BLOCKS) this.blocks.push({ ...block });
-      for (const session of this.hostSessions.values()) {
-        if (session.playerId && this.players.get(session.playerId)?.status === "approved") {
-          sendChannel(session.channel, { type: "block:edit", action, block });
+      for (const session of this.hostConnections.values()) {
+        if (this.players.get(session.playerId)?.status === "approved") {
+          sendChannel(session.connection, { type: "block:edit", action, block });
         }
       }
-    } else if (this.isApproved && this.guestSession?.channel) {
-      sendChannel(this.guestSession.channel, { type: "block:edit", action, block });
+    } else if (this.isApproved && this.guestConnection) {
+      sendChannel(this.guestConnection, { type: "block:edit", action, block });
     }
   }
 
-  approve(playerId: string): void {
-    if (!this.host) return;
-    const player = this.players.get(playerId);
-    if (!player || player.role !== "guest" || player.status !== "pending") return;
-    const session = [...this.hostSessions.values()].find((item) => item.playerId === playerId);
-    if (!session || session.channel.readyState !== "open") return;
-    player.status = "approved";
-    const chunkSize = 180;
-    const totalChunks = Math.max(1, Math.ceil(this.blocks.length / chunkSize));
-    sendChannel(session.channel, {
-      type: "room:approved",
-      playerId,
-      seed: this.roomSeed,
-      totalChunks,
-    });
-    for (let index = 0; index < totalChunks; index += 1) {
-      sendChannel(session.channel, {
-        type: "world:chunk",
-        index,
-        totalChunks,
-        blocks: this.blocks.slice(index * chunkSize, (index + 1) * chunkSize),
-      });
-    }
-    this.publishPlayers();
+  approve(_playerId: string): void {
+    // Quick-play rooms automatically approve players; there is no approval step.
   }
 
   kick(playerId: string): void {
     if (!this.host) return;
-    const player = this.players.get(playerId);
-    if (!player || player.role !== "guest") return;
-    player.status = "kicked";
-    player.position = null;
-    const entry = [...this.hostSessions.entries()].find(([, item]) => item.playerId === playerId);
-    if (entry) {
-      const [sessionId, session] = entry;
-      this.hostSessions.delete(sessionId);
-      sendChannel(session.channel, { type: "room:kicked" });
-      session.channel.close();
-      session.pc.close();
-    }
+    const entry = [...this.hostConnections.entries()].find(([, item]) => item.playerId === playerId);
+    if (!entry) return;
+    const [peerId, session] = entry;
+    sendChannel(session.connection, { type: "room:kicked" });
+    session.connection.close();
+    this.hostConnections.delete(peerId);
+    this.players.delete(playerId);
     this.publishPlayers();
   }
 
   setLocked(locked: boolean): void {
     if (!this.host) return;
     this.locked = locked;
-    for (const session of this.hostSessions.values()) {
-      sendChannel(session.channel, { type: "room:locked", locked });
+    for (const session of this.hostConnections.values()) {
+      sendChannel(session.connection, { type: "room:locked", locked });
     }
     this.publishPlayers();
   }
 
   closeRoom(): void {
     if (!this.host) return;
-    for (const session of this.hostSessions.values()) {
-      sendChannel(session.channel, { type: "room:closed" });
-      session.channel.close();
-      session.pc.close();
+    for (const session of this.hostConnections.values()) {
+      sendChannel(session.connection, { type: "room:closed" });
+      session.connection.close();
     }
-    this.hostSessions.clear();
+    this.hostConnections.clear();
+    this.players.clear();
     this.host = false;
     this.approved = false;
-    this.players.clear();
     this.blocks = [];
   }
 
   disconnect(): void {
     if (this.host) this.closeRoom();
-    this.guestSession?.channel?.close();
-    this.guestSession?.pc.close();
+    else this.guestConnection?.close();
     this.reset();
   }
 
   private reset(): void {
-    for (const session of this.hostSessions.values()) {
-      session.channel.close();
-      session.pc.close();
-    }
-    this.hostSessions.clear();
-    this.guestSession?.channel?.close();
-    this.guestSession?.pc.close();
-    this.guestSession = null;
+    this.peer?.destroy();
+    this.peer = null;
+    this.guestConnection = null;
+    for (const session of this.hostConnections.values()) session.connection.close();
+    this.hostConnections.clear();
     this.players.clear();
-    this.blocks = [];
-    this.roomSeed = 1337;
+    this.host = false;
+    this.approved = false;
+    this.locked = false;
     this.playerId = "";
     this.playerName = "";
-    this.host = false;
-    this.locked = false;
-    this.approved = false;
+    this.roomSeed = 1337;
+    this.blocks = [];
+    this.roomSlot = 0;
   }
 }
