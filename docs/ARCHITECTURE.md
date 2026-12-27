@@ -19,6 +19,7 @@
 - `src/game/terrain.ts`: deterministic biome assignment, height field and world radius.
 - `src/game/creatures.ts`: small procedurally modelled wildlife and deterministic wandering.
 - `src/game/birthdayFestival.ts`: local-calendar-gated procedural celebration scene; no external assets.
+- `src/game/guideSpirit.ts`: original floating guide character, proximity check and short dialogue.
 - `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick, step-aware movement, block collision and hold-to-glide.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
@@ -42,7 +43,7 @@ The player controller uses a lightweight horizontal footprint test against nearb
 
 ## Boundaries
 
-This is still an early Creative-mode foundation, not the finished game. Inventory stacks, robust collision, chunk streaming, quests, collectibles, NPC dialogue, player cosmetics, Survival, crafting, entity persistence and named save slots remain roadmap work.
+This is still an early Creative-mode foundation, not the finished game. Inventory stacks, full physics collision, chunk streaming, longer quest lines, player cosmetics, Survival, crafting, entity persistence and named save slots remain roadmap work.
 
 ## Performance direction
 
