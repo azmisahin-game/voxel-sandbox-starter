@@ -704,6 +704,7 @@ const releaseGlide=(event:PointerEvent)=>{
 };
 touchJump.addEventListener('pointerup',releaseGlide);
 touchJump.addEventListener('pointercancel',releaseGlide);
+touchJump.addEventListener('lostpointercapture',releaseGlide);
 window.addEventListener('pointerup',releaseGlide);
 window.addEventListener('pointercancel',releaseGlide);
 
@@ -763,6 +764,15 @@ joystick.addEventListener('pointerup',releaseJoystick);
 joystick.addEventListener('pointercancel',releaseJoystick);
 window.addEventListener('pointerup',releaseJoystick);
 window.addEventListener('pointercancel',releaseJoystick);
+const resetTouchInput=()=>{
+  stopTouchMining();
+  glidePointer=null;
+  player.setGlideHeld(false);
+  player.setJoystick(0,0);
+  knob.style.transform='translate(0,0)';
+};
+window.addEventListener('blur',resetTouchInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouchInput();});
 
 renderer.domElement.addEventListener('contextmenu',event=>event.preventDefault());
 renderer.domElement.addEventListener('mousedown',event=>{
