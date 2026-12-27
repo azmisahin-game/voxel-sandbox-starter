@@ -17,26 +17,25 @@
 - `src/game/terrain.ts`: deterministic terrain helpers.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
+- `src/game/multiplayer.ts`: direct peer-to-peer WebRTC rooms and host-led state relay.
 
 ## Multiplayer runtime
 
-The solo client and multiplayer room service are separate deployable parts:
+The no-service co-op mode connects devices directly. It has no application server, signaling service, STUN server, TURN relay, Cloudflare Worker or paid multiplayer provider.
 
-1. **Client:** GitHub Pages serves the Vite/Three.js app. The client connects to the configured VITE_MULTIPLAYER_URL only when a player chooses co-op.
-2. **Room service:** Cloudflare Workers routes requests to one SQLite-backed Durable Object per private room. WebSockets use the Hibernation API.
-3. **Authorization:** a private room ID is not a password. The service checks a hashed invitation token, then issues a one-time, short-lived connection ticket. Every guest remains pending until the owner approves them.
-4. **Shared state:** the Durable Object validates bounded player movement, validates block type/coordinates and rate-limits block edits. Accepted block edits are persisted and broadcast to approved players.
-5. **Retention:** room data expires after 30 days without activity; a room explicitly closed by its owner is deleted after a 24-hour grace period.
-6. **Host resume:** a same-device host resume key is stored in local browser storage; guest automatic reconnect remains future work.
-7. **Offline boundary:** solo worlds remain in IndexedDB and can be exported/imported as JSON. The shared room snapshot is separate.
+1. The host creates a WebRTC offer with an empty ICE-server list and shares it in a game invitation link.
+2. The guest opens the invitation and generates an answer code.
+3. The guest sends that answer code to the host out-of-band; the host pastes it into the still-open room.
+4. The two browsers establish a WebRTC data channel and exchange player/world events directly.
+5. The host controls the room roster and approval state, validates basic movement and block edit bounds, and relays accepted events to other guests.
 
-The implementation is in server/src/index.js, wrangler.jsonc, and src/game/multiplayer.ts. The no-cost deployment steps and finite free-tier limits are documented in FREE-MULTIPLAYER-SETUP.md. The code is present, but the Worker is not yet deployed to the owner's account and real iPad/Windows multiplayer testing remains outstanding.
+Because there is no STUN/TURN service, this is a same-local-network feature, not guaranteed cross-Internet matchmaking. The Wi-Fi router must allow wireless clients to communicate. The host browser must remain open; the room currently exists only in that live page.
 
-GitHub Pages is a static client host; it does not provide a persistent authoritative game server.
+GitHub Pages is only the static file host for the game client. It does not carry the live multiplayer messages.
 
 ## Boundaries
 
-The initial implementation is a playable Creative-mode foundation, not the full product. Survival rules, crafting recipes, inventory stack counts, entities, large chunk streaming, advanced terrain generation, settings, localization, and multiplayer remain roadmap work.
+The initial implementation is a playable Creative-mode foundation, not the full product. Survival rules, crafting recipes, inventory stack counts, entities, large chunk streaming, advanced terrain generation, settings and localization remain roadmap work.
 
 ## Performance direction
 
@@ -49,4 +48,4 @@ The initial implementation is a playable Creative-mode foundation, not the full 
 
 ## Persistence direction
 
-Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Do not add cloud saves without authentication, authorization, deletion, privacy, and backup policies.
+Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Do not add cloud saves without authentication, authorization, deletion, privacy and backup policies.
