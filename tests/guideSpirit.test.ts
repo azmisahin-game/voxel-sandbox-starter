@@ -18,8 +18,10 @@ describe('Pırıltı world guide',()=>{
 
   it('gives the exploration and glide hints in sequence',()=>{
     guide=new GuideSpirit(new THREE.Scene(),()=>3);
-    expect(guide.nextDialogueLine()).toContain('Yıldız Parçası');
-    expect(guide.nextDialogueLine()).toContain('üç bölge');
+    expect(guide.nextDialogueLine()).toContain('Pırıltı');
+    const explorationHint=guide.nextDialogueLine();
+    expect(explorationHint).toContain('Yıldız Parçası');
+    expect(explorationHint).toContain('üç bölge');
     expect(guide.nextDialogueLine()).toContain('süzülerek');
   });
 });
