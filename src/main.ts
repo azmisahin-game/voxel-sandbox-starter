@@ -45,13 +45,36 @@ renderer.domElement.setAttribute('aria-label','Oyun görünümü. Dokunmatik cih
 stage.appendChild(renderer.domElement);
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9bd7f5);
-scene.fog=new THREE.Fog(0x9bd7f5,24,56);
-const camera=new THREE.PerspectiveCamera(72,window.innerWidth/window.innerHeight,0.1,100);
-scene.add(new THREE.HemisphereLight(0xe5f7ff,0x71895a,2));
+const daySky=new THREE.Color(0x9bd7f5);
+const duskSky=new THREE.Color(0xf4b58f);
+const nightSky=new THREE.Color(0x172748);
+const currentSky=new THREE.Color();
+scene.background=daySky.clone();
+scene.fog=new THREE.Fog(daySky,34,76);
+const camera=new THREE.PerspectiveCamera(72,window.innerWidth/window.innerHeight,0.1,120);
+const hemisphere=new THREE.HemisphereLight(0xe5f7ff,0x71895a,2);
+scene.add(hemisphere);
 const sun=new THREE.DirectionalLight(0xfff3d7,2.2);
 sun.position.set(-12,24,10);
 scene.add(sun);
+
+const cloudGeometry=new THREE.SphereGeometry(1,10,8);
+const cloudMaterial=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.78,depthWrite:false});
+const clouds:Array<{group:THREE.Group;speed:number}>=[];
+for(let index=0;index<7;index++) {
+  const group=new THREE.Group();
+  const width=1.8+(index%3)*0.55;
+  for(let puff=0;puff<5;puff++) {
+    const mesh=new THREE.Mesh(cloudGeometry,cloudMaterial);
+    mesh.scale.set(width*(puff===2?1.25:0.78),0.42+(puff%2)*0.12,0.62);
+    mesh.position.set((puff-2)*0.78,(puff%2)*0.13,0);
+    group.add(mesh);
+  }
+  group.position.set(-24+index*8,12+(index%3)*2,-17+(index%4)*11);
+  scene.add(group);
+  clouds.push({group,speed:0.22+(index%3)*0.07});
+}
+
 const world=new BlockWorld(scene);
 const player=new PlayerController(camera,renderer.domElement,(x,z)=>world.surfaceHeight(x,z));
 let selectedBlock:BlockType=DEFAULT_BLOCK;
@@ -356,10 +379,28 @@ window.addEventListener('orientationchange',()=>window.setTimeout(resize,120));
 
 let previousTime=performance.now();
 renderer.setAnimationLoop(now=>{
-  const dt=(now-previousTime)/1000;previousTime=now;
+  const dt=Math.min((now-previousTime)/1000,0.05);previousTime=now;
+
+  const cycle=(now%360_000)/360_000*Math.PI*2;
+  const sunHeight=Math.sin(cycle);
+  const daylight=THREE.MathUtils.clamp((sunHeight+0.16)/0.72,0.1,1);
+  const goldenHour=THREE.MathUtils.clamp(1-Math.abs(sunHeight)*2.3,0,1);
+  currentSky.copy(nightSky).lerp(daySky,daylight).lerp(duskSky,goldenHour*0.52);
+  scene.background.copy(currentSky);
+  scene.fog.color.copy(currentSky);
+  sun.position.set(Math.cos(cycle)*34,Math.max(-7,sunHeight*34),Math.sin(cycle)*34);
+  sun.intensity=0.22+daylight*1.9;
+  hemisphere.intensity=0.42+daylight*1.55;
+  world.update(now);
+
+  for(const cloud of clouds) {
+    cloud.group.position.x+=cloud.speed*dt;
+    if(cloud.group.position.x>28) cloud.group.position.x=-28;
+  }
+
   if(active) {
     player.update(dt);
-    if(multiplayer.isApproved&&now-lastMovementSent>500) {
+    if(multiplayer.isApproved&&now-lastMovementSent>100) {
       multiplayer.sendMove(player.snapshot());lastMovementSent=now;
     }
     if(now-lastSave>30_000){lastSave=now;void saveCurrentWorld(true);}
