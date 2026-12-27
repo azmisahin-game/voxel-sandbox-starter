@@ -15,7 +15,8 @@ Little Realms is a browser-first building and exploration game. The same web app
 - [x] CI checks, six unit tests and production build pass
 - [ ] Full chunk-streamed world, collision and inventory/save slots
 - [ ] Survival, crafting, animals/NPC systems and environmental gameplay
-- [ ] Friends-only multiplayer (architecture and child-safety rules documented; server not implemented yet)
+- [x] Private multiplayer room code: invite links, host approval, four-player cap, shared blocks and player presence
+- [ ] Deploy the room Worker to a Cloudflare Free account and verify with two real devices
 - [ ] Physical iPad and Windows acceptance testing
 
 Features are only marked complete after implementation and verification.
@@ -52,11 +53,13 @@ The app includes a web app manifest, app icons and a service worker. The service
 
 ## Saves, privacy and multiplayer direction
 
-Solo world saves are stored locally in IndexedDB (with a small localStorage fallback). Use export/import to move a world between devices. The current deployed build has **no multiplayer server or cloud sync**.
+Solo world saves are stored locally in IndexedDB (with a small localStorage fallback). Use export/import to move a solo world between devices. The multiplayer room stores a separate shared copy of the world; it does not replace solo saves.
 
-Friends-only co-op is planned with private, invitation-only rooms, host approval, a four-player limit, no public lobby and no text/voice chat. The multiplayer design uses a separate authoritative Colyseus server; GitHub Pages hosts only the game client. A paid hosting service will not be enabled without the repository owner's approval.
+The private-room client and Cloudflare Worker code are now in the repository. They support invitation-only rooms, approval before guests can edit, up to four players, shared block edits, basic player presence, host lock/kick/close controls, and automatic room-data expiry. There is no public lobby, text chat or voice chat.
 
-Read [docs/MULTIPLAYER-DESIGN.md](docs/MULTIPLAYER-DESIGN.md) before implementing any networking.
+**Online multiplayer is not live yet:** the Worker still needs to be deployed to a Cloudflare Workers Free account and tested from two real devices. Follow [docs/FREE-MULTIPLAYER-SETUP.md](docs/FREE-MULTIPLAYER-SETUP.md). Do not upgrade to a paid plan to deploy this project.
+
+Read [docs/MULTIPLAYER-DESIGN.md](docs/MULTIPLAYER-DESIGN.md) and [docs/FREE-MULTIPLAYER-SETUP.md](docs/FREE-MULTIPLAYER-SETUP.md) for the implementation and setup details.
 
 ## Documents
 
