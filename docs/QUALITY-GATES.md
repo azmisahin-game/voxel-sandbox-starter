@@ -16,6 +16,9 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] Meadow, sun-dune and frost-peak regions are visibly distinct.
 - [ ] The lagoon, crystal landmark, ruins, clouds and day/night cycle render correctly.
 - [ ] Wildlife sits on the terrain and animates without obvious clipping.
+- [ ] Collecting one of the five star shards updates the counter and hides that shard.
+- [ ] Solo shard progress survives reload; multiplayer discoveries appear for every player in the room.
+- [ ] Player cannot walk through a tree trunk or a block placed at body height.
 - [ ] Keyboard movement and mouse look work on Windows.
 - [ ] Touch movement, touch look, jump, mine and place buttons work on a physical iPad.
 - [ ] All eight hotbar slots fit on mobile widths.
