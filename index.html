@@ -20,11 +20,12 @@
       <div class="brand-mark" aria-hidden="true">✦</div>
       <p class="eyebrow">KENDİ KÜÇÜK DÜNYAN</p>
       <h1 id="game-title">Little <span>Realms</span></h1>
-      <p class="intro">Rüzgârı takip et; çiçekli çayırları, altın kıyıları ve kristal dağları keşfet.</p>
-      <div class="feature-row"><span>🌸 Keşfet</span><span>💎 Kristalleri bul</span><span>🏡 İnşa et</span></div>
-      <button id="start-creative" class="primary-button" type="button">Hemen çevrimiçi oyna</button>
+      <p class="intro">Karakterini seç, gökyüzünde süzül, kendi köşeni tasarla ve arkadaşlarınla keşfe çık.</p>
+      <div class="feature-row"><span>✦ Keşfet</span><span>🎨 Tasarla</span><span>🤝 Birlikte oyna</span></div>
+      <button id="start-creative" class="primary-button" type="button">Arkadaşlarınla özel oda aç</button>
+      <button id="join-invite" class="secondary-button" type="button" hidden>Davet bağlantısıyla katıl</button>
       <button id="start-solo" class="secondary-button" type="button">Tek başıma oyna</button>
-      <p class="small-note">Üç farklı bölgeyi keşfet, minik canlılarla karşılaş ve arkadaşlarınla 4 kişilik odalarda oyna. Çevrimiçi odalar herkese açıktır; sohbet ve ses yok.</p>
+      <p class="small-note">Dört kişiye kadar özel oda kur. Arkadaşların yalnızca davet bağlantısıyla katılır. Sohbet ve sesli iletişim yok; bağlantıyı yalnızca tanıdığın kişilerle paylaş.</p>
       <div class="start-footer">
         <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
         <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
@@ -33,7 +34,13 @@
     <section id="friends-panel" class="floating-panel friends-panel" hidden aria-labelledby="friends-title">
       <button class="panel-close" data-close="friends-panel" aria-label="Kapat" type="button">×</button>
       <h2 id="friends-title">Çevrimiçi oyuncular</h2>
-      <p id="friends-status" class="friends-status">Aynı çevrimiçi oyun havuzundan en fazla dört kişi otomatik eşleşir.</p>
+      <p id="friends-status" class="friends-status">Bu özel dünyaya yalnızca davet bağlantısına sahip oyuncular katılabilir.</p>
+      <div id="friends-invite-area" class="friends-invite-area" hidden>
+        <label for="friends-invite-link">Arkadaşlarına göndereceğin özel davet bağlantısı</label>
+        <input id="friends-invite-link" class="invite-link-input" type="text" readonly aria-label="Özel oda davet bağlantısı" />
+        <button id="copy-invite" class="secondary-button" type="button">Davet bağlantısını kopyala</button>
+        <p class="invite-safety-note">Bu bağlantı odaya giriş anahtarıdır. Yalnızca birlikte oynamasını istediğin kişilerle paylaş.</p>
+      </div>
       <div id="friends-players-area" class="friends-players-area" hidden>
         <h3>Bu odadaki oyuncular</h3>
         <ul id="friends-player-list"></ul>
@@ -47,8 +54,8 @@
       <button class="panel-close" data-close="help-panel" aria-label="Kapat" type="button">×</button>
       <h2 id="help-title">Nasıl oynanır?</h2>
       <div class="help-grid">
-        <p><b>Bilgisayar</b><br>WASD: yürü · Fare: bak · Space: zıpla; havada basılı tut: süzül</p>
-        <p><b>iPad</b><br>Sol joystick: yürü · Ekranı sürükle: bak · Zıpla düğmesini havada basılı tut: süzül</p>
+        <p><b>Bilgisayar</b><br>WASD: yürü · Fare: karakterin çevresinde bak · Space: zıpla; havada basılı tut: pelerini açıp süzül</p>
+        <p><b>iPad</b><br>Sol joystick: yürü · Ekranı sürükle: karakterin çevresinde bak · Zıpla düğmesini havada basılı tut: süzül</p>
         <p><b>Blok kır</b><br>Sol tık veya Kır butonu</p>
         <p><b>Blok koy</b><br>Sağ tık veya Koy butonu</p>
         <p><b>Blok seç</b><br>1–8 tuşları veya alttaki çubuk</p>
@@ -58,6 +65,7 @@
     <header id="game-hud" class="hud" hidden>
       <div class="hud-brand"><span class="mini-mark">✦</span><span>Little Realms</span></div>
       <div class="hud-actions">
+        <button id="toggle-audio" class="hud-button" type="button">Ses: açık</button>
         <button id="save-world" class="hud-button" type="button">Kaydet</button>
         <button id="friends-room" class="hud-button" type="button">Oyuncular</button>
         <button id="export-world" class="hud-button icon-button" type="button" aria-label="Dünyayı dışa aktar">⇩</button>
@@ -91,7 +99,7 @@
         <button id="touch-place" class="touch-action place-action" type="button">▣<small>Koy</small></button>
       </div>
     </div>
-    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare bakış · Space zıpla; havada tut süzül · Sol tık kır · Sağ tık koy · 1–8 blok seç</div>
+    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare kamera · Space zıpla; havada tut rüzgâr peleriniyle süzül · Sol tık kır · Sağ tık koy · 1–8 blok seç</div>
     <div id="save-indicator" class="save-indicator" aria-live="polite"></div>
   </main>
   <script type="module" src="/src/main.ts"></script>
