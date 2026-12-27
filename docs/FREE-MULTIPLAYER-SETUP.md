@@ -6,7 +6,7 @@ The private-room code is in this repository. The game client still works offline
 
 Use the **Cloudflare Workers Free plan** only. Do not upgrade to Workers Paid, add a paid subscription, or attach a billing plan for this project. The Worker uses SQLite-backed Durable Objects, which are available on the Free plan.
 
-The Free plan has limits, not unlimited capacity. Current published Durable Objects allowances include 100,000 requests/day, 13,000 GB-seconds/day, 5 million SQLite rows read/day, 100,000 rows written/day, and 5 GB of stored data per account. Incoming WebSocket messages count toward requests using Cloudflare's 20:1 billing ratio; outgoing WebSocket messages are not charged. If a free allowance is exceeded, Durable Object operations can fail until the daily limits reset. This is a small private game service, not a public game network.
+The Free plan has limits, not unlimited capacity. Current published Durable Objects allowances include 100,000 requests/day, 13,000 GB-seconds/day, 5 million SQLite rows read/day, 100,000 rows written/day, 5 GB of stored data per account, and a 1 GB SQLite storage limit per Durable Object. Incoming WebSocket messages count toward request usage at a 20:1 ratio; outgoing WebSocket messages and protocol ping frames are not charged as requests. Idle connections use the WebSocket Hibernation API to reduce duration usage. If a free daily allowance is exceeded, Durable Object operations can fail until the quota resets at 00:00 UTC. This is a small private game service, not a public game network.
 
 Official references:
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
