@@ -48,7 +48,8 @@ The Worker source is server/src/index.js and its deployment configuration is wra
 - The server enforces four active seats, a fixed safe display-name list, room bounds, block types, edit rate limits and message-size limits.
 - Only the host can approve, kick, lock or close the room.
 - A room can be locked or closed. There is not yet a separate per-link revocation button.
-- The room is automatically deleted after seven days. If the owner closes it sooner, stored room data is deleted after a 24-hour grace period.
+- A room is automatically deleted after 30 days without activity. If the owner closes it, stored room data is deleted after a 24-hour grace period.
+- The host can manually resume the same room on the same browser/device. A host bearer key is stored in that device's local storage; guest auto-reconnect is not implemented yet.
 - The application does not request real names, email addresses, phone numbers, ages or location data. It does not implement chat or analytics.
 
 An invitation link can still be forwarded by its recipient, so the owner's approval remains mandatory. These safeguards reduce exposure but do not guarantee that an invitation stays private.
@@ -75,14 +76,15 @@ Implemented in code:
 - Pending guests and host approval.
 - Host lock, kick and close controls.
 - Shared world snapshot, server-validated block edits and basic player position updates.
-- Short-lived room retention with automatic deletion.
+- 30-day inactivity-based room retention and 24-hour deletion after host close.
+- Same-device host resume using a locally stored owner key.
 - A fixed, child-safe display-name list and no chat protocol.
 
 Not yet verified:
 - Cloudflare deployment and production URL configuration.
 - Two independent browser clients connecting over WSS.
 - Real iPad Safari and Windows Chrome/Edge playtesting.
-- Robust reconnect/rejoin after network loss.
+- Automatic guest reconnect/rejoin after network loss.
 - Dedicated automated security and room integration tests.
 - Server-authoritative collision/physics and anti-cheat beyond movement bounds/rate checks.
 
@@ -105,6 +107,7 @@ See FREE-MULTIPLAYER-SETUP.md for the current free-tier limits and the one-time 
 - Accepted player movement and block changes appear for the other approved players.
 - Invalid block types, out-of-bounds edits and over-rate-limit actions are rejected.
 - The owner can kick a guest, lock the room and close the room.
-- Closed rooms and seven-day-old rooms are eventually deleted.
+- Closed rooms and rooms inactive for 30 days are eventually deleted.
+- The host can resume the same room from the original browser/device.
 - No chat, voice, public lobby, open matchmaking or third-party tracking is present.
 - Test on iPadOS Safari and Windows Chrome/Edge with at least two real clients.
