@@ -87,6 +87,15 @@ The app includes a web app manifest, app icons and a service worker. On iPad, op
 
 Read `AGENTS.md`, then `docs/PROJECT-VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/QUALITY-GATES.md`, `docs/DEVICE-TESTING.md` and `docs/MULTIPLAYER-DESIGN.md`.
 
+## Publishing and updates
+
+- Every commit pushed to `main` is verified by GitHub Actions and, when the Pages build succeeds, published automatically to the Play URL above.
+- Pull requests run the same typecheck, lint, unit-test and production-build gates before merge.
+- Pages deployments are serialized: a new push does not cancel a deployment already in progress. The latest queued change is the one users should receive after the current deployment completes.
+- Versioned downloadable web archives are created by pushing a `vX.Y.Z` Git tag; the release workflow builds the site and attaches a ZIP to the GitHub Release.
+- After publishing, users should refresh the page. Installed PWA users may need to close and reopen the app once so the service worker can activate the new shell.
+- A green CI run verifies automated checks only. Device-specific acceptance remains tracked in `docs/DEVICE-TESTING.md` and must not be inferred from CI.
+
 ## Original content and license
 
 Little Realms uses original procedural geometry and game logic. Do not use Minecraft branding, proprietary assets, textures, source code or confusingly similar trade dress. Licensed under MIT; see `LICENSE`.
