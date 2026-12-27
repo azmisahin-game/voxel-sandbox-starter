@@ -487,13 +487,12 @@ function updateFullscreenButton():void {
   fullscreenButton.textContent=isFullscreen?'Tam ekrandan çık':'Tam ekran';
   fullscreenButton.setAttribute('aria-label',isFullscreen?'Tam ekrandan çık':'Tam ekranı aç');
 }
-async function toggleFullscreen():Promise<void> {
-  if(document.fullscreenElement) {
-    try { await document.exitFullscreen(); } catch { message('Tam ekrandan çıkılamadı.'); }
-    return;
-  }
+async function enterFullscreen():Promise<void> {
+  if(document.fullscreenElement) return;
   if(typeof appRoot.requestFullscreen!=='function') {
-    message('Bu tarayıcı tam ekran düğmesini desteklemiyor. iPhone/iPad’de Paylaş → Ana Ekrana Ekle ile uygulama gibi açabilirsin.');
+    const standalone=matchMedia('(display-mode: standalone)').matches
+      ||('standalone' in navigator&&Boolean((navigator as Navigator&{standalone?:boolean}).standalone));
+    message(standalone?'Uygulama zaten tam ekran modunda.':'iPhone/iPad’de Paylaş → Ana Ekrana Ekle ile tarayıcı çubukları olmadan açabilirsin.');
     return;
   }
   try {
@@ -501,6 +500,13 @@ async function toggleFullscreen():Promise<void> {
   } catch {
     message('Tam ekran açılamadı. Tarayıcı menüsünden tam ekranı veya Ana Ekrana Ekle seçeneğini kullan.');
   }
+}
+async function toggleFullscreen():Promise<void> {
+  if(document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch { message('Tam ekrandan çıkılamadı.'); }
+    return;
+  }
+  await enterFullscreen();
 }
 fullscreenButton.addEventListener('click',()=>{void toggleFullscreen();});
 document.addEventListener('fullscreenchange',updateFullscreenButton);
@@ -539,6 +545,7 @@ $('#start-creative').addEventListener('click',()=>{
   updateQuestProgress();
   void audio.enable();
   startGame();
+  if(coarseInput) void enterFullscreen();
   if(!isMultiplayerConfigured()) {
     friendsStatus.textContent='Bu tarayıcı çevrimiçi bağlantıyı desteklemiyor. Tek kişilik oyun açık.';
     return;
@@ -559,6 +566,7 @@ inviteJoinButton.addEventListener('click',()=>{
   updateQuestProgress();
   void audio.enable();
   startGame();
+  if(coarseInput) void enterFullscreen();
   artStudio.loadStrokes([]);
   friendsStatus.textContent='Arkadaşının özel odasına bağlanılıyor…';
   void multiplayer.joinPrivateRoom(incomingInvite.peerId,incomingInvite.token,pickSafePlayerName(),selectedAppearance)
@@ -578,6 +586,7 @@ $('#start-solo').addEventListener('click',()=>{
   updateQuestProgress();
   void audio.enable();
   startGame();
+  if(coarseInput) void enterFullscreen();
 });
 outfitSelect.addEventListener('change',()=>{
   const palette=Number(outfitSelect.value);
