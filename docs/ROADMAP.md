@@ -5,7 +5,7 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 ## v0.1.0 — playable foundation
 
 - [x] Vite + TypeScript + Three.js project skeleton
-- [x] First-person movement and desktop/touch input foundation
+- [x] Keyboard/touch movement and camera look foundation
 - [x] Basic block mining and placement
 - [x] Local save/load and JSON export/import
 - [x] PWA shell, CI, Pages deployment and unit-test foundation
@@ -13,55 +13,60 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 
 ## v0.2.0 — richer Creative world
 
-- [x] Expanded 39×39 generated island
-- [x] Meadow, sun-dune and frost-peak biomes
-- [x] Eight block materials including sand, snow and glowing star crystal
-- [x] Crystal sanctuary and sunstone ruins
-- [x] Animated lagoon, drifting clouds and day/night cycle
+- [x] Expanded 39×39 generated island with three biomes
+- [x] Eight block materials, landmarks, water, clouds and day/night cycle
 - [x] Procedural bunnies and butterflies
 - [x] Selective material-batch rebuild for faster block edits
 - [x] Eight-slot hotbar layout on small screens
 - [x] First horizontal collision layer for trees and placed blocks
-- [x] Hold-to-glide movement after jumping on desktop and touch
-- [x] Five collectible star shards across the biomes
-- [x] Pırıltı guide spirit with dialogue about exploration and gliding
-- [x] Shared multiplayer shard discoveries and local solo quest progress
+- [x] Five collectible star shards and local/shared progress
+- [x] Pırıltı guide spirit with exploration and glide hints
 - [ ] Chunk streaming beyond the starter island
-- [ ] Full capsule collision, terrain step handling and reliable block targeting around player-built structures
+- [ ] Full capsule collision, terrain step handling and reliable block targeting
 - [ ] Inventory stacks, persistent hotbar state and named local save slots
 - [ ] Doors, lights, stairs and decorative building pieces
 - [ ] Physical iPad/Windows performance and interaction test
 
-## v0.3.0 — one-click public quick play
+## v0.3.0 — private co-op rooms
 
 - [x] PeerJS client integration using free shared PeerJS Cloud signaling
-- [x] Automatic room scanning and browser-host election
-- [x] Up to four players per public room and 12 room slots
-- [x] Automatic join without invite links or answer codes
+- [x] Random room identifiers and secret invitation tokens
+- [x] Shareable invitation URL and browser-side token validation
+- [x] Four players per private room
 - [x] Basic player presence and movement sync
 - [x] Chunked world snapshot transfer and shared block edits
 - [x] Host kick, lock and close controls
 - [ ] Cross-network two-client tests on separate home Internet connections
 - [ ] Physical iPad Safari ↔ Windows Chrome/Edge playtest
 - [ ] Host migration and reconnect after host loss
-- [ ] Friend-only private rooms without public strangers
 - [ ] Stronger server-authoritative anti-cheat / persistence architecture
 
-## v0.4.0 — exploration and character identity
+## v0.4.0 — character feel and atmosphere
 
-- [x] Five collectible star fragments with a shared/local discovery counter
-- [ ] More guide dialogue and short side quests
-- [ ] Player outfit/color customization
+- [x] Third-person follow camera and mouse/touch orbit
+- [x] Procedural humanoid avatar with walk and idle motion
+- [x] Four distinct room palette assignments
+- [x] Wind-cape deployment and forward-steered glide
+- [x] Synthesized ambience, jump/build/collect sounds and mute control
+- [ ] More outfit, hair and accessory choices
+- [ ] Emotes and character pose/photo mode
+- [ ] Longer guide dialogue and side quests
 - [ ] More animals and simple interactions
-- [x] Hold-to-glide movement after jumping
-- [ ] Soundtrack, ambient sounds and independent volume controls
+- [ ] Additional musical layers and independent volume control
 
-## v0.5.0 — Survival and crafting
+## v0.5.0 — social creative studio
+
+- [ ] Shared drawing wall with a color palette, stamps and undo
+- [ ] Save and display group creations as gallery panels
+- [ ] Photo mode and shareable in-game postcards
+- [ ] Co-op parkour, exploration and timed collection challenges
+- [ ] Optional sky-volleyball mini-game for friends
+
+## v0.6.0 — Survival and crafting
 
 - [ ] Distinct Creative and Survival rules
 - [ ] Crafting recipes, crafting stations and progression
-- [ ] Health, food, tools and resources
-- [ ] Containers, inventory stacks and save migration
+- [ ] Inventory stacks and persistent world entities
 - [ ] Weather and more environmental events
 - [ ] Shared, validated Survival rules for co-op
 
@@ -73,7 +78,7 @@ Status is deliberately conservative. Code-only milestones may be marked complete
 - [ ] Network interruption, reconnect and host-loss testing
 - [ ] Large-world save/load and import/export stress testing
 - [ ] Accessibility, reduced motion and performance presets
-- [ ] Child-safety review for public matchmaking and moderation
+- [ ] Child-safety review of invitations, privacy defaults and room moderation
 
 ## v1.0.0 — release
 
