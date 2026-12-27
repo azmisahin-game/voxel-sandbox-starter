@@ -388,7 +388,7 @@ export class Room extends DurableObject {
     attachment.lastMoveAt = now;
     attachment.lastPosition = accepted;
     ws.serializeAttachment(attachment);
-    await this.ctx.storage.put("room", room);
+    // Position is kept in the hibernation-safe socket attachment, not written to SQLite every tick.
     await this.broadcastPlayers(room);
   }
 
@@ -479,6 +479,13 @@ export class Room extends DurableObject {
   }
 
   async broadcastPlayers(room) {
+    const livePositions = new Map();
+    for (const connection of this.ctx.getWebSockets()) {
+      const state = connection.deserializeAttachment();
+      if (state?.authenticated && state.lastPosition) {
+        livePositions.set(state.playerId, state.lastPosition);
+      }
+    }
     for (const peer of this.ctx.getWebSockets()) {
       const state = peer.deserializeAttachment();
       if (!state?.authenticated) continue;
@@ -489,7 +496,10 @@ export class Room extends DurableObject {
       );
       send(peer, {
         type: "players",
-        players: visible.map(playerSummary),
+        players: visible.map((player) => playerSummary({
+          ...player,
+          position: livePositions.get(player.id) || player.position,
+        })),
         locked: room.locked,
       });
     }
