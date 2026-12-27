@@ -6,6 +6,8 @@ import { BirthdayFestival } from './game/birthdayFestival';
 import { StarShardHunt, type StarShardId } from './game/starShards';
 import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
+import { CharacterAvatar } from './game/CharacterAvatar';
+import { GameAudio } from './game/audio';
 import { loadWorld, saveWorld } from './game/storage';
 import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
 import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, type RoomMessage, type RoomPlayer } from './game/multiplayer';
@@ -37,6 +39,11 @@ const guideTalk=$('#guide-talk') as HTMLButtonElement;
 const guideDialog=$('#guide-dialog');
 const guideDialogText=$('#guide-dialog-text');
 const guideDialogClose=$('#guide-dialog-close') as HTMLButtonElement;
+const inviteJoinButton=$('#join-invite') as HTMLButtonElement;
+const friendsInviteArea=$('#friends-invite-area');
+const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
+const copyInviteButton=$('#copy-invite') as HTMLButtonElement;
+const audioButton=$('#toggle-audio') as HTMLButtonElement;
 
 let renderer:THREE.WebGLRenderer;
 try {
@@ -97,6 +104,9 @@ const player=new PlayerController(
   (x,z)=>world.surfaceHeight(x,z),
   (x,z,feetY)=>world.isPlayerBlocked(x,z,feetY),
 );
+const localAvatar=new CharacterAvatar(scene,0);
+localAvatar.setPose(player.snapshot(),0.4);
+const audio=new GameAudio();
 let selectedBlock:BlockType=DEFAULT_BLOCK;
 let active=false;
 let lastSave=0;
@@ -106,8 +116,24 @@ interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
 const multiplayer=new MultiplayerClient();
 let lastMovementSent=0;
 let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
-type RemoteAvatar={group:THREE.Group;target:THREE.Vector3;yaw:number;dispose:()=>void};
+type RemoteAvatar={
+  model:CharacterAvatar;
+  target:THREE.Vector3;
+  yaw:number;
+  lastPosition:THREE.Vector3;
+  isMoving:boolean;
+  nameTag:{sprite:THREE.Sprite;dispose:()=>void};
+};
 const remoteAvatars=new Map<string,RemoteAvatar>();
+const inviteParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
+const incomingInvite=(()=>{
+  const peerId=inviteParams.get('join')??'';
+  const token=inviteParams.get('key')??'';
+  return /^little-realms-private-[a-f0-9-]{36}$/i.test(peerId)&&/^[a-f0-9-]{36}$/i.test(token)
+    ? {peerId,token}
+    : null;
+})();
+inviteJoinButton.hidden=!incomingInvite;
 
 function message(text:string):void {
   toast.textContent=text; toast.classList.add('visible');
@@ -167,66 +193,47 @@ function createPlayerNameTag(name:string):{sprite:THREE.Sprite;dispose:()=>void}
   const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false});
   const sprite=new THREE.Sprite(material);
   sprite.scale.set(2.35,0.69,1);
-  sprite.position.y=0.55;
+  sprite.position.y=2.46;
   return {sprite,dispose:()=>{texture.dispose();material.dispose();}};
 }
 function clearRemoteAvatars():void {
   for(const avatar of remoteAvatars.values()) {
-    scene.remove(avatar.group);
-    avatar.dispose();
+    avatar.model.dispose();
+    avatar.nameTag.dispose();
   }
   remoteAvatars.clear();
 }
 function updateFriendsPlayers(players:RoomPlayer[]):void {
-  const visibleIds=new Set(players.filter(item=>item.status==='approved'&&item.id!==multiplayer.currentPlayerId).map(item=>item.id));
+  const approvedPlayers=players.filter(item=>item.status==='approved');
+  const localIndex=approvedPlayers.findIndex(item=>item.id===multiplayer.currentPlayerId);
+  localAvatar.setPaletteIndex(localIndex<0?0:localIndex);
+  const visibleIds=new Set(approvedPlayers.filter(item=>item.id!==multiplayer.currentPlayerId).map(item=>item.id));
   for(const [id,avatar] of remoteAvatars) {
     if(!visibleIds.has(id)) {
-      scene.remove(avatar.group);
-      avatar.dispose();
+      avatar.model.dispose();
+      avatar.nameTag.dispose();
       remoteAvatars.delete(id);
     }
   }
-  for(const item of players) {
-    if(item.id===multiplayer.currentPlayerId||item.status!=='approved'||!item.position) continue;
+  for(const item of approvedPlayers) {
+    if(item.id===multiplayer.currentPlayerId||!item.position) continue;
+    const paletteIndex=approvedPlayers.findIndex(playerItem=>playerItem.id===item.id);
+    const target=new THREE.Vector3(item.position.x,item.position.y-2.15,item.position.z);
     let avatar=remoteAvatars.get(item.id);
     if(!avatar) {
-      const group=new THREE.Group();
-      const colors=[0x56a7ce,0xeca85b,0x8cbd83,0xa58bd1];
-      const hash=Array.from(item.id).reduce((value,char)=>((value*31+char.charCodeAt(0))>>>0),7);
-      const color=colors[hash%colors.length]??0x56a7ce;
-      const bodyGeometry=new THREE.BoxGeometry(0.48,0.95,0.34);
-      const bodyMaterial=new THREE.MeshStandardMaterial({color,roughness:0.8});
-      const body=new THREE.Mesh(bodyGeometry,bodyMaterial);
-      body.position.y=-0.92;
-      const headGeometry=new THREE.SphereGeometry(0.23,12,10);
-      const headMaterial=new THREE.MeshStandardMaterial({color:0xf0c7a5,roughness:0.9});
-      const head=new THREE.Mesh(headGeometry,headMaterial);
-      head.position.y=-0.25;
-      const scarfGeometry=new THREE.BoxGeometry(0.5,0.13,0.38);
-      const scarfMaterial=new THREE.MeshStandardMaterial({color:0xffd66e,roughness:0.62});
-      const scarf=new THREE.Mesh(scarfGeometry,scarfMaterial);
-      scarf.position.y=-0.57;
+      const model=new CharacterAvatar(scene,paletteIndex);
       const nameTag=createPlayerNameTag(item.name);
-      group.add(body,head,scarf,nameTag.sprite);
-      scene.add(group);
-      avatar={
-        group,
-        target:new THREE.Vector3(item.position.x,item.position.y,item.position.z),
-        yaw:item.position.yaw,
-        dispose:()=>{
-          bodyGeometry.dispose();bodyMaterial.dispose();
-          headGeometry.dispose();headMaterial.dispose();
-          scarfGeometry.dispose();scarfMaterial.dispose();
-          nameTag.dispose();
-        },
-      };
+      model.group.add(nameTag.sprite);
+      avatar={model,target:target.clone(),yaw:item.position.yaw,lastPosition:target.clone(),isMoving:false,nameTag};
       remoteAvatars.set(item.id,avatar);
     } else {
-      avatar.target.set(item.position.x,item.position.y,item.position.z);
+      avatar.isMoving=target.distanceToSquared(avatar.lastPosition)>0.0005;
+      avatar.lastPosition.copy(target);
+      avatar.target.copy(target);
       avatar.yaw=item.position.yaw;
+      avatar.model.setPaletteIndex(paletteIndex);
     }
   }
-
   friendsPlayerList.textContent='';
   for(const item of players) {
     const row=document.createElement('li');
@@ -284,13 +291,19 @@ function collectStarShard(id:StarShardId):void {
     multiplayer.collectShard(id);
   } else if(starShardHunt.applyCollected(id)) {
     saveSoloShardProgress();
+    audio.play('collect');
     updateQuestProgress();
     message('Yıldız kristalini buldun!');
   }
 }
 function handleRoomMessage(event:RoomMessage):void {
   if(event.type==='room:host-ready') {
-    friendsStatus.textContent='Odan hazır. Siteye giren diğer oyuncular otomatik olarak buraya katılabilir.';
+    friendsStatus.textContent='Özel odan hazır. Arkadaşların yalnızca davet bağlantısıyla katılabilir.';
+    if(typeof event.inviteUrl==='string') {
+      friendsInviteLink.value=event.inviteUrl;
+      friendsInviteArea.hidden=false;
+      friendsPanel.hidden=false;
+    }
     friendsPlayersArea.hidden=false;
   } else if(event.type==='room:approved') {
     if(Array.isArray(event.collectedShards)) {
@@ -344,6 +357,7 @@ function handleRoomMessage(event:RoomMessage):void {
     }
   } else if(event.type==='shard:collected'&&typeof event.id==='string') {
     if(starShardHunt.applyCollected(event.id)) {
+      audio.play('collect');
       updateQuestProgress();
       message('Yıldız kristali bulundu! Birlikte keşfe devam edin.');
     }
@@ -381,7 +395,7 @@ function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
   touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
-  message(touch?'Sola dokunup hareket et, ekranda sürükleyerek bak.':'WASD ile yürü, fare ile etrafa bak.');
+  message(touch?'Sol joystick ile yürü, ekranda sürükleyerek bak.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür.');
 }
 function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
@@ -393,6 +407,7 @@ function breakBlock():void {
   const broken=world.breakTargetRecord(camera);
   if(broken) {
     multiplayer.editBlock('remove',broken);
+    audio.play('break');
     message(`${BLOCK_TYPES.find(block=>block.id===broken.type)?.name??'Blok'} kırıldı`);
   }
 }
@@ -400,6 +415,7 @@ function placeBlock():void {
   const placed=world.placeTargetRecord(camera,selectedBlock);
   if(placed) {
     multiplayer.editBlock('place',placed);
+    audio.play('place');
     const item=BLOCK_TYPES.find(block=>block.id===selectedBlock);
     if(item) showSaveStatus(`${item.name} yerleştirildi`);
   }
@@ -407,30 +423,49 @@ function placeBlock():void {
 $('#start-creative').addEventListener('click',()=>{
   starShardHunt.reset();
   updateQuestProgress();
+  void audio.enable();
   startGame();
   if(!isMultiplayerConfigured()) {
     friendsStatus.textContent='Bu tarayıcı çevrimiçi bağlantıyı desteklemiyor. Tek kişilik oyun açık.';
     return;
   }
-  friendsStatus.textContent='Yakındaki çevrimiçi oyuncular aranıyor…';
-  void multiplayer.quickPlay({seed:1337,blocks:world.serialize()},pickSafePlayerName())
-    .then(()=>{
-      message(multiplayer.isHost
-        ?'Odan açıldı. Başka oyuncular otomatik katılacak!'
-        :'Çevrimiçi oyun odasına katıldın. İyi eğlenceler!');
-    })
+  friendsStatus.textContent='Sana özel arkadaş odası açılıyor…';
+  void multiplayer.createPrivateRoom({seed:1337,blocks:world.serialize()},pickSafePlayerName())
+    .then(()=>message('Özel odan hazır. Davet bağlantısını arkadaşlarınla paylaş!'))
     .catch(error=>{
-      friendsStatus.textContent=error instanceof Error?error.message:'Çevrimiçi eşleşme kurulamadı.';
+      friendsStatus.textContent=error instanceof Error?error.message:'Özel oda açılamadı.';
       loadSoloShardProgress();
       updateQuestProgress();
       message('Şimdilik tek kişilik dünyada oynuyorsun.');
+    });
+});
+inviteJoinButton.addEventListener('click',()=>{
+  if(!incomingInvite) return;
+  starShardHunt.reset();
+  updateQuestProgress();
+  void audio.enable();
+  startGame();
+  friendsStatus.textContent='Arkadaşının özel odasına bağlanılıyor…';
+  void multiplayer.joinPrivateRoom(incomingInvite.peerId,incomingInvite.token,pickSafePlayerName())
+    .then(()=>message('Arkadaşının özel dünyasına katıldın!'))
+    .catch(error=>{
+      friendsPanel.hidden=false;
+      friendsStatus.textContent=error instanceof Error?error.message:'Davet bağlantısıyla odaya katılınamadı.';
+      message('Özel odaya bağlanılamadı.');
     });
 });
 $('#start-solo').addEventListener('click',()=>{
   starShardHunt.reset();
   loadSoloShardProgress();
   updateQuestProgress();
+  void audio.enable();
   startGame();
+});
+audioButton.addEventListener('click',()=>{
+  const muted=!audio.isMuted;
+  audio.setMuted(muted);
+  if(!muted) void audio.enable();
+  audioButton.textContent=muted?'Ses: kapalı':'Ses: açık';
 });
 $('#how-to-play').addEventListener('click',()=>{helpPanel.hidden=false;});
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button=>{
@@ -472,15 +507,26 @@ const releaseGlide=(event:PointerEvent)=>{
 touchJump.addEventListener('pointerup',releaseGlide);
 touchJump.addEventListener('pointercancel',releaseGlide);
 
+copyInviteButton.addEventListener('click',async()=>{
+  if(!friendsInviteLink.value) return;
+  try {
+    await navigator.clipboard.writeText(friendsInviteLink.value);
+    message('Davet bağlantısı kopyalandı. Yalnızca tanıdığın arkadaşlarınla paylaş.');
+  } catch {
+    friendsInviteLink.focus();
+    friendsInviteLink.select();
+    message('Bağlantı seçildi; kopyalamak için Ctrl+C veya Kopyala’ya dokun.');
+  }
+});
 $('#friends-room').addEventListener('click',()=>{
   friendsPanel.hidden=false;
   friendsPlayersArea.hidden=false;
   if(!multiplayer.isConnected) {
-    friendsStatus.textContent='Çevrimiçi oda bağlantısı yok. Menüden “Hemen çevrimiçi oyna” düğmesine basarak yeniden eşleşebilirsin.';
+    friendsStatus.textContent='Özel oda bağlantısı yok. Menüden “Arkadaşlarınla özel oda aç” düğmesine basabilirsin.';
   } else if(multiplayer.isHost) {
-    friendsStatus.textContent='Bu odanın kurucususun. Diğer oyuncular otomatik olarak katılıyor.';
+    friendsStatus.textContent='Bu özel odanın kurucususun. Arkadaşların davet bağlantısıyla katılabilir.';
   } else {
-    friendsStatus.textContent='Çevrimiçi odadasın. Aynı odada en fazla dört kişi oynayabilir.';
+    friendsStatus.textContent='Arkadaşının özel odasındasın. Aynı odada en fazla dört kişi oynayabilir.';
   }
   friendsLock.hidden=!multiplayer.isHost;
   friendsCloseRoom.hidden=!multiplayer.isHost;
@@ -565,14 +611,24 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
+    if(player.consumeJumpEvent()) audio.play('jump');
     if(multiplayer.isApproved&&now-lastMovementSent>100) {
       multiplayer.sendMove(player.snapshot());lastMovementSent=now;
     }
     if(now-lastSave>30_000){lastSave=now;void saveCurrentWorld(true);}
   }
+  if(active) {
+    const localPosition=player.snapshot();
+    localAvatar.setPose(localPosition,localPosition.yaw);
+    localAvatar.updateAnimation(worldTime,player.isMoving,player.isGliding);
+    audio.setGliding(player.isGliding);
+  }
   for(const avatar of remoteAvatars.values()) {
-    avatar.group.position.lerp(avatar.target,Math.min(dt*8,1));
-    avatar.group.rotation.y=avatar.yaw;
+    avatar.model.group.position.lerp(avatar.target,Math.min(dt*8,1));
+    avatar.model.group.rotation.y=avatar.yaw+Math.PI;
+    const terrain=world.surfaceHeight(avatar.target.x,avatar.target.z);
+    const gliding=avatar.target.y>terrain+0.85;
+    avatar.model.updateAnimation(worldTime,avatar.isMoving,gliding);
   }
   renderer.render(scene,camera);
 });
