@@ -3,45 +3,53 @@
 ## Runtime
 
 - Vite builds the static game client into `dist/`.
-- TypeScript owns client presentation, controls and local UI state.
-- Three.js renders the 3D world using WebGL 2.
-- The initial world groups blocks into `InstancedMesh` batches by material to keep draw calls modest.
-- IndexedDB stores the last local world; JSON export/import supports moving a world to another device.
+- TypeScript owns UI, controls, game logic and local state.
+- Three.js currently uses WebGL 2 for broad browser compatibility.
+- Block material groups use `InstancedMesh` to reduce draw calls.
+- Block edits rebuild only the affected material batch rather than every block group.
+- The procedural island is 39×39 columns with meadow, sun-dune and frost-peak biomes.
+- Water, clouds, lighting, bunnies and butterflies are procedural meshes with no downloaded art assets.
+- IndexedDB stores the local world; JSON export/import moves a local world between devices.
 - A Service Worker caches the app shell and same-origin build files after they are fetched.
 
 ## Modules
 
-- `src/main.ts`: UI wiring, renderer lifecycle, save/import/export and PWA registration.
-- `src/game/BlockWorld.ts`: deterministic starter island, block batches, raycast mining and placement.
-- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look and virtual joystick movement.
-- `src/game/terrain.ts`: deterministic terrain helpers.
+- `src/main.ts`: renderer lifecycle, UI wiring, saves, PWA registration, sky cycle and animation loop.
+- `src/game/BlockWorld.ts`: deterministic terrain blocks, landmarks, material batching, raycast mining and placement.
+- `src/game/terrain.ts`: deterministic biome assignment, height field and world radius.
+- `src/game/creatures.ts`: small procedurally modelled wildlife and deterministic wandering.
+- `src/game/birthdayFestival.ts`: local-calendar-gated procedural celebration scene; no external assets.
+- `src/game/PlayerController.ts`: keyboard, pointer-lock mouse, touch look, virtual joystick and movement.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
-- `src/game/multiplayer.ts`: PeerJS Cloud quick-play rendezvous, browser-hosted WebRTC rooms and state sync.
+- `src/game/multiplayer.ts`: PeerJS Cloud rendezvous, browser-hosted WebRTC rooms and state synchronization.
 
 ## Multiplayer runtime
 
-1. GitHub Pages serves only the static game client.
-2. On **Hemen çevrimiçi oyna**, the client uses PeerJS Cloud's shared signaling endpoint.
-3. The client tries app-specific room IDs in order. The first visitor to claim an available ID becomes that room's host; later clients connect to it.
-4. WebRTC data channels carry player movement, room state and block changes. STUN/TURN fallback settings are included for networks that need connectivity assistance.
-5. Each room host keeps up to four players, validates bounded movement/block edits and relays the accepted state.
-6. The 12 room slots are independent. Solo IndexedDB saves are not shared with public rooms.
+1. GitHub Pages serves the static client.
+2. On **Hemen çevrimiçi oyna**, the client uses PeerJS Cloud's shared signaling service.
+3. The client scans 12 app-specific room IDs. The first visitor to claim an available ID becomes that room's browser host.
+4. Later players connect to the room over WebRTC data channels. STUN/TURN fallbacks help on networks that cannot establish a direct peer path.
+5. Each room accepts up to four players total. The browser host validates basic movement and block-edit limits and relays accepted updates.
+6. A host leaving ends that room; no host migration or shared persistent save exists.
+7. Solo IndexedDB saves are independent of public rooms.
 
-Quick play is a public matchmaking pool, not a private friend-room system. No user account, invitation code, or user-managed server is needed, but the shared PeerJS Cloud service is an external dependency. Its availability is not guaranteed. Rooms are ephemeral and end when their host browser leaves.
+The current theoretical room-slot ceiling is 12×4 = 48 players distributed over separate rooms. This is not a guaranteed PeerJS Cloud capacity or a promise of stable global concurrency. PeerJS documents that a single browser peer generally handles a handful of concurrent connections well; the four-player cap keeps each browser-host to three guest links.
+
+Quick play is a public matchmaking pool, not a private friend-room service. No account, invitation code or user-managed server is required, but PeerJS Cloud and public ICE endpoints are external dependencies with no uptime guarantee from this project.
 
 ## Boundaries
 
-The initial implementation is a playable Creative-mode foundation, not the full product. Survival rules, crafting recipes, inventory stack counts, entities, large chunk streaming, advanced terrain generation, settings and localization remain roadmap work.
+This is still an early Creative-mode foundation, not the finished game. Inventory stacks, robust collision, chunk streaming, quests, collectibles, NPC dialogue, player cosmetics, Survival, crafting, entity persistence and named save slots remain roadmap work.
 
 ## Performance direction
 
-1. Keep world data separate from Three.js objects.
-2. Use chunks and per-material batching before increasing world size.
-3. Add frustum culling and distance-based detail where profiling proves useful.
-4. Avoid real-time shadow maps on low-end mobile devices by default.
-5. Cap pixel ratio on touch devices and provide quality presets later.
-6. Profile on a physical iPad; desktop emulation is not a substitute.
+1. Keep world records separate from Three.js objects.
+2. Use instancing and update only affected material batches.
+3. Profile before adding shadow maps; shadow casting can multiply scene draw work.
+4. Keep pixel ratio capped on touch devices.
+5. Add chunk streaming and distance-based detail only after measuring the expanded island on a physical iPad.
+6. Keep WebGL 2 as the stable baseline; evaluate WebGPURenderer as an optional enhancement only after iPad Safari testing confirms the browser/device path.
 
 ## Persistence direction
 
