@@ -13,6 +13,8 @@ const DEFAULT_ORIGINS = [
 const MAX_PLAYERS = 4;
 const MAX_BLOCKS = 6000;
 const MAX_MESSAGE_BYTES = 8192;
+const ROOM_INACTIVITY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const ROOM_ACTIVITY_PERSIST_MS = 5 * 60 * 1000;
 
 function allowedOrigins(env) {
   return (env.ALLOWED_ORIGINS || DEFAULT_ORIGINS.join(","))
@@ -144,9 +146,11 @@ export class Room extends DurableObject {
     }
 
     const hostSecret = token(32);
+    const createdAt = Date.now();
     const room = {
       roomId,
-      createdAt: Date.now(),
+      createdAt,
+      lastActivityAt: createdAt,
       hostSecretHash: await hash(hostSecret),
       hostPlayerId: null,
       locked: false,
@@ -158,7 +162,7 @@ export class Room extends DurableObject {
       tickets: {},
     };
     await this.ctx.storage.put("room", room);
-    await this.ctx.storage.setAlarm(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await this.ctx.storage.setAlarm(createdAt + ROOM_INACTIVITY_TTL_MS);
     return json(request, this.env, { roomId, hostSecret, playerLimit: MAX_PLAYERS }, 201);
   }
 
@@ -174,7 +178,9 @@ export class Room extends DurableObject {
     const inviteToken = token(24);
     const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
     room.invites[await hash(inviteToken)] = { expiresAt, usesRemaining: 3 };
+    room.lastActivityAt = Date.now();
     await this.ctx.storage.put("room", room);
+    await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
     return json(request, this.env, { inviteToken, expiresAt });
   }
 
@@ -223,7 +229,9 @@ export class Room extends DurableObject {
       playerId,
       expiresAt: Date.now() + 60_000,
     };
+    room.lastActivityAt = Date.now();
     await this.ctx.storage.put("room", room);
+    await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
     return json(request, this.env, {
       roomId: room.roomId,
       playerId,
@@ -345,7 +353,9 @@ export class Room extends DurableObject {
       lastEditAt: 0,
       lastPosition: player.position,
     });
+    room.lastActivityAt = Date.now();
     await this.ctx.storage.put("room", room);
+    await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
 
     if (player.status === "approved") {
       send(ws, {
@@ -390,6 +400,12 @@ export class Room extends DurableObject {
     attachment.lastPosition = accepted;
     ws.serializeAttachment(attachment);
     // Position is kept in the hibernation-safe socket attachment, not written to SQLite every tick.
+    // Refresh room expiry at most once every five minutes while players are moving.
+    if (now - (room.lastActivityAt || room.createdAt) >= ROOM_ACTIVITY_PERSIST_MS) {
+      room.lastActivityAt = now;
+      await this.ctx.storage.put("room", room);
+      await this.ctx.storage.setAlarm(now + ROOM_INACTIVITY_TTL_MS);
+    }
     await this.broadcastPlayers(room);
   }
 
@@ -421,7 +437,9 @@ export class Room extends DurableObject {
 
     attachment.lastEditAt = Date.now();
     ws.serializeAttachment(attachment);
+    room.lastActivityAt = Date.now();
     await this.ctx.storage.put("room", room);
+    await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
     const message = { type: "block:edit", action: data.action, block };
     for (const peer of this.ctx.getWebSockets()) {
       const state = peer.deserializeAttachment();
@@ -440,7 +458,9 @@ export class Room extends DurableObject {
       const target = room.players[data.playerId];
       if (!target || target.role !== "guest" || target.status !== "pending") return;
       target.status = "approved";
+      room.lastActivityAt = Date.now();
       await this.ctx.storage.put("room", room);
+      await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
       for (const peer of this.ctx.getWebSockets()) {
         const state = peer.deserializeAttachment();
         if (state?.authenticated && state.playerId === target.id) {
@@ -459,7 +479,9 @@ export class Room extends DurableObject {
       const target = room.players[data.playerId];
       if (!target || target.role === "host") return;
       target.status = "kicked";
+      room.lastActivityAt = Date.now();
       await this.ctx.storage.put("room", room);
+      await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
       for (const peer of this.ctx.getWebSockets()) {
         const state = peer.deserializeAttachment();
         if (state?.authenticated && state.playerId === target.id) {
@@ -472,14 +494,17 @@ export class Room extends DurableObject {
     }
     if (data.type === "room:lock") {
       room.locked = Boolean(data.locked);
+      room.lastActivityAt = Date.now();
       await this.ctx.storage.put("room", room);
+      await this.ctx.storage.setAlarm(room.lastActivityAt + ROOM_INACTIVITY_TTL_MS);
       for (const peer of this.ctx.getWebSockets()) send(peer, { type: "room:locked", locked: room.locked });
       return;
     }
     if (data.type === "room:close") {
       room.closed = true;
+      room.closedAt = Date.now();
       await this.ctx.storage.put("room", room);
-      await this.ctx.storage.setAlarm(Date.now() + 24 * 60 * 60 * 1000);
+      await this.ctx.storage.setAlarm(room.closedAt + 24 * 60 * 60 * 1000);
       for (const peer of this.ctx.getWebSockets()) {
         send(peer, { type: "room:closed" });
         peer.close(1000, "Oda sahibi dünyayı kapattı.");
@@ -515,9 +540,21 @@ export class Room extends DurableObject {
   }
 
   async alarm() {
+    const room = await this.ctx.storage.get("room");
+    if (!room) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    if (!room.closed) {
+      const expiryAt = (room.lastActivityAt || room.createdAt) + ROOM_INACTIVITY_TTL_MS;
+      if (Date.now() < expiryAt) {
+        await this.ctx.storage.setAlarm(expiryAt);
+        return;
+      }
+    }
     for (const peer of this.ctx.getWebSockets()) {
       send(peer, { type: "room:closed" });
-      try { peer.close(1000, "Oda saklama süresi sona erdi."); } catch { /* Already closed. */ }
+      try { peer.close(1000, "Özel dünyanın saklama süresi sona erdi."); } catch { /* Already closed. */ }
     }
     await this.ctx.storage.deleteAll();
   }
