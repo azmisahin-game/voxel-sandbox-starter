@@ -23,10 +23,30 @@
       <p class="intro">Hayal et, keşfet ve kendi dünyanı blok blok inşa et.</p>
       <div class="feature-row"><span>🌿 Keşfet</span><span>🧱 İnşa et</span><span>✨ Hayal et</span></div>
       <button id="start-creative" class="primary-button" type="button">Dünyama gir</button>
+      <button id="join-invite" class="secondary-button" type="button" hidden>Davet bağlantısıyla katıl</button>
       <p class="small-note">Bu başlangıç sürümü Creative önizlemesidir. Kayıtlar bu cihazda saklanır.</p>
       <div class="start-footer">
         <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
         <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
+      </div>
+    </section>
+    <section id="friends-panel" class="floating-panel friends-panel" hidden aria-labelledby="friends-title">
+      <button class="panel-close" data-close="friends-panel" aria-label="Kapat" type="button">×</button>
+      <h2 id="friends-title">Arkadaşlarınla oyna</h2>
+      <p id="friends-status" class="friends-status">Sadece davet ettiğin kişiler katılabilir. Oda en fazla dört kişiliktir.</p>
+      <button id="friends-create" class="primary-button" type="button">Özel oda oluştur</button>
+      <div id="friends-invite-area" class="friends-invite-area" hidden>
+        <label for="friends-invite-link">Arkadaşlarına göndereceğin özel davet bağlantısı</label>
+        <input id="friends-invite-link" class="invite-link-input" type="text" readonly />
+        <button id="friends-copy-link" class="secondary-button" type="button">Bağlantıyı kopyala</button>
+      </div>
+      <div id="friends-players-area" class="friends-players-area" hidden>
+        <h3>Oyuncular</h3>
+        <ul id="friends-player-list"></ul>
+        <div class="friends-actions">
+          <button id="friends-lock" class="secondary-button" type="button">Odayı kilitle</button>
+          <button id="friends-close-room" class="danger-button" type="button">Odayı kapat</button>
+        </div>
       </div>
     </section>
     <section id="help-panel" class="floating-panel" hidden aria-labelledby="help-title">
@@ -45,6 +65,7 @@
       <div class="hud-brand"><span class="mini-mark">✦</span><span>Little Realms</span></div>
       <div class="hud-actions">
         <button id="save-world" class="hud-button" type="button">Kaydet</button>
+        <button id="friends-room" class="hud-button" type="button">Arkadaşlar</button>
         <button id="export-world" class="hud-button icon-button" type="button" aria-label="Dünyayı dışa aktar">⇩</button>
         <button id="import-world" class="hud-button icon-button" type="button" aria-label="Dünya yedeği içe aktar">⇧</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden />
