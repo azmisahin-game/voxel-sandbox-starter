@@ -45,6 +45,8 @@ const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
 const copyInviteButton=$('#copy-invite') as HTMLButtonElement;
 const audioButton=$('#toggle-audio') as HTMLButtonElement;
+const fullscreenButton=$('#toggle-fullscreen') as HTMLButtonElement;
+const appRoot=$('#app');
 const artPanel=$('#art-studio-panel');
 const artCanvas=$('#art-canvas') as HTMLCanvasElement;
 const artPalette=$('#art-palette');
@@ -480,6 +482,33 @@ async function saveCurrentWorld(quiet=false):Promise<void> {
     if(!quiet) { showSaveStatus('✓ Dünya kaydedildi'); message('Dünyan bu cihaza kaydedildi.'); }
   } catch { message('Kayıt yapılamadı. Cihazında boş alan olduğundan emin ol.'); }
 }
+function updateFullscreenButton():void {
+  const isFullscreen=Boolean(document.fullscreenElement);
+  fullscreenButton.textContent=isFullscreen?'Tam ekrandan çık':'Tam ekran';
+  fullscreenButton.setAttribute('aria-label',isFullscreen?'Tam ekrandan çık':'Tam ekranı aç');
+}
+async function toggleFullscreen():Promise<void> {
+  if(document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch { message('Tam ekrandan çıkılamadı.'); }
+    return;
+  }
+  if(typeof appRoot.requestFullscreen!=='function') {
+    message('Bu tarayıcı tam ekran düğmesini desteklemiyor. iPhone/iPad’de Paylaş → Ana Ekrana Ekle ile uygulama gibi açabilirsin.');
+    return;
+  }
+  try {
+    await appRoot.requestFullscreen({navigationUI:'hide'});
+    if(coarseInput&&screen.orientation&&typeof screen.orientation.lock==='function') {
+      try { await screen.orientation.lock('landscape'); } catch {
+        // Orientation locking is optional and may be restricted by the browser.
+      }
+    }
+  } catch {
+    message('Tam ekran açılamadı. Tarayıcı menüsünden tam ekranı veya Ana Ekrana Ekle seçeneğini kullan.');
+  }
+}
+fullscreenButton.addEventListener('click',()=>{void toggleFullscreen();});
+document.addEventListener('fullscreenchange',updateFullscreenButton);
 function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=coarseInput;
@@ -800,11 +829,18 @@ window.addEventListener('keydown',event=>{
   if(event.key.toLowerCase()==='q')breakBlock();
 });
 const resize=()=>{
-  camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.setSize(window.innerWidth,window.innerHeight);
+  const width=Math.max(1,stage.clientWidth||window.innerWidth);
+  const height=Math.max(1,stage.clientHeight||window.innerHeight);
+  camera.aspect=width/height;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderPixelRatio));
+  renderer.setSize(width,height,false);
 };
 window.addEventListener('resize',resize);
-window.addEventListener('orientationchange',()=>window.setTimeout(resize,120));
+window.visualViewport?.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>window.setTimeout(resize,180));
+const stageResizeObserver=new ResizeObserver(resize);
+stageResizeObserver.observe(stage);
+resize();
 
 let previousTime=performance.now();
 renderer.setAnimationLoop(now=>{
