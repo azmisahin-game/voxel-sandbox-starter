@@ -6,6 +6,7 @@ All notable project changes will be recorded here.
 
 - Added a twelve-material building palette with brick, marble, transparent glass and emissive glowstone.
 - Reworked the hotbar into a two-row, six-column layout for small screens.
+- Added eight selectable outfit palettes and three hairstyle variants, with saved preferences and automatic unique outfit assignment in rooms.
 - Added a collaborative drawing studio with a fixed color palette, eraser, variable brush width, personal undo and PNG export.
 - Synced drawing strokes across private rooms; new guests receive the last 40 strokes.
 - Added host-only shared canvas clearing and localStorage persistence for solo drawings.
