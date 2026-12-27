@@ -1,33 +1,38 @@
 # Little Realms
 
-**A cozy, original 3D voxel sandbox for iPad and Windows.**
+**A cozy, original 3D voxel adventure sandbox for iPad and Windows.**
 
-Little Realms is a browser-first building and exploration game. The same web app is designed for touch controls on iPad and keyboard/mouse on desktop. This repository contains an early playable Creative-mode foundation, not the finished game.
+Little Realms is a browser-first world for building, exploring and playing with friends. One web app supports touch controls on iPad and keyboard/mouse on Windows. The project is evolving toward a colorful, storybook fantasy world with original regions, landmarks and friendly creatures.
 
 ## Current status
 
 - [x] Vite + TypeScript + Three.js foundation
-- [x] Small deterministic voxel island rendered in instanced batches
+- [x] Expanded 39×39 island with three deterministic biomes: meadow, sun dunes and frost peaks
+- [x] Glowing crystal sanctuary, sunstone ruins, animated lagoon, drifting clouds and a day/night sky
+- [x] Procedural friendly bunnies and butterflies
+- [x] Eight build materials, including sand, snow and star crystal
 - [x] Basic first-person movement, mouse look and touch joystick/look
-- [x] Basic block mining and placement
-- [x] Local world save/load and JSON import/export
-- [x] PWA shell, service worker and GitHub Actions workflows
-- [x] Initial unit tests and production build workflow
+- [x] Block mining, placement and local world save/load
+- [x] JSON world backup import/export
+- [x] PWA shell, service worker, CI and GitHub Pages deployment
 - [x] One-click public quick-play matchmaking with PeerJS
-- [x] Automatic room scanning; each room supports up to four players
-- [x] Peer-hosted world state and shared block/player updates
-- [ ] Two real devices tested across different home networks
-- [ ] Improve the world with chunk streaming, collision, inventory and save slots
-- [ ] Survival, crafting, animals/NPC systems and environmental gameplay
-- [ ] Physical iPad, PWA installation and offline acceptance testing
+- [x] Automatic room scanning, four-player rooms and shared player/block state
+- [x] Date-gated local celebration scene and automated calendar tests
+- [ ] Two real devices tested across separate home networks
+- [ ] Collision, reliable block targeting, inventory stacks and named save slots
+- [ ] Collectible quests, friendly guide NPC, player cosmetics and more wildlife
+- [ ] Survival, crafting, weather and richer multiplayer persistence
+- [ ] Physical iPad/PWA/offline acceptance testing
 
 Features are only marked complete after implementation and verification.
 
 ## Play
 
-Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/), then choose **Hemen çevrimiçi oyna**. The client joins the first available public quick-play room. If a room is full, it tries the next room. Each room has up to four players.
+Open [Little Realms](https://azmisahin-game.github.io/voxel-sandbox-starter/) and choose **Hemen çevrimiçi oyna**. The client automatically joins the first available public quick-play room. Full rooms are skipped. Each room holds up to four players, including its host.
 
-There is also a **Tek başıma oyna** option that does not connect to the multiplayer service.
+There are 12 app-specific room slots in the current matchmaking code. That is a theoretical ceiling of 48 players across all rooms, not a guaranteed service capacity. The shared PeerJS Cloud and each room host's browser/network are external practical limits.
+
+Choose **Tek başıma oyna** for solo play without connecting to the multiplayer service.
 
 ## Development
 
@@ -55,19 +60,19 @@ Target URL: https://azmisahin-game.github.io/voxel-sandbox-starter/
 
 The Pages workflow builds and deploys `dist/` on pushes to `main`. In GitHub, verify **Settings → Pages → Build and deployment → Source → GitHub Actions**.
 
-## Multiplayer, privacy and important limits
+## Multiplayer, privacy and limits
 
-Quick-play uses the free, shared PeerJS Cloud service for the initial peer handshake. The game does not require a user account, invite code, room setup, Cloudflare account or paid subscription. Gameplay data normally travels directly between browsers over WebRTC; ICE fallback servers may relay traffic when direct connectivity is not possible.
+Quick play uses the free, shared PeerJS Cloud service for signaling. The game does not require a user account, invite code, room setup, Cloudflare account or paid subscription. Gameplay data normally travels directly between browsers over WebRTC; STUN/TURN fallback servers may relay traffic when direct connectivity is not possible.
 
-Rooms are public matchmaking pools, not private friend rooms. Players may meet people they do not know. Display names are picked from a fixed list. There is no public chat, text messaging, voice chat, friend search or direct messaging. Each room has a four-player cap, and its browser host can kick players or lock the room.
+Rooms are **public matchmaking pools**, not private friend rooms. Players may meet people they do not know. Display names are selected from a fixed list. There is no text chat, voice chat, direct messaging, friend search or custom profile. Each room has a four-player cap; its browser host can kick players or lock/close the room.
 
-A room is hosted by the first player's browser tab. If that host closes the tab, loses connection or leaves, the room ends and the other players are disconnected. Shared world state is temporary; it is not a cloud save. PeerJS Cloud is a free shared service, not a dedicated or guaranteed production backend. Some restrictive networks may still fail to connect, especially when TURN relay paths are blocked. If the matchmaking service is unavailable, solo play remains available.
+The first player's browser hosts that room. If the host closes the tab, loses connection or leaves, the room ends and everyone is disconnected. Shared world state is temporary, not a cloud save. PeerJS Cloud is a free shared service, not a dedicated production backend or uptime guarantee. Some restrictive networks may still fail to connect. If matchmaking is unavailable, solo play remains available.
 
-The quick-play mode is open to strangers, so it should only be used with appropriate adult supervision for children. No personal details should be shared in the game (there is no chat feature).
+Because public quick play can include strangers, children should use it with appropriate adult supervision. Do not share real names, contact details, school information or location in any online game. There is intentionally no chat feature.
 
 ## PWA and offline behavior
 
-The app includes a web app manifest, app icons and a service worker. The service worker caches the app shell and same-origin build files after they are fetched. For iPad, open the site in Safari and use **Share → Add to Home Screen**. Offline launch should be checked on the physical device after the app has loaded online at least once. Solo play is separate from online matchmaking.
+The app includes a web app manifest, app icons and a service worker. The service worker caches the app shell and same-origin build files after they are fetched. On iPad, open the site in Safari and use **Share → Add to Home Screen**. Offline launch should be checked on a physical device after the app has loaded online at least once. Solo play is separate from online matchmaking.
 
 ## Documents
 
