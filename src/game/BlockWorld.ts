@@ -235,5 +235,22 @@ export class BlockWorld {
     this.water.material.opacity=0.79+Math.sin(timeMs*0.00032)*0.035;
   }
 
+  dispose():void {
+    for(const mesh of this.meshes) {
+      this.scene.remove(mesh);
+      mesh.dispose();
+    }
+    this.meshes.length=0;
+    this.instanceKeys.clear();
+    this.meshTypes.clear();
+    this.scene.remove(this.water);
+    this.geometry.dispose();
+    this.water.geometry.dispose();
+    this.water.material.dispose();
+    for(const material of this.materials.values()) material.dispose();
+    this.materials.clear();
+    this.blocks.clear();
+  }
+
   get count():number { return this.blocks.size; }
 }
