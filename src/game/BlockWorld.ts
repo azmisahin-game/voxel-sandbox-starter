@@ -7,6 +7,7 @@ export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
   private readonly meshes:THREE.InstancedMesh[] = [];
   private readonly instanceKeys = new Map<THREE.InstancedMesh,string[]>();
+  private readonly meshTypes = new Map<THREE.InstancedMesh,BlockType>();
   private readonly geometry = new THREE.BoxGeometry(1,1,1);
   private readonly materials = new Map<BlockType,THREE.MeshStandardMaterial>();
   private readonly raycaster = new THREE.Raycaster();
@@ -88,9 +89,7 @@ export class BlockWorld {
 
   private createSunstoneRuins(x:number,z:number):void {
     const base=terrainHeight(x,z,this.seed)+1;
-    for(let dx=-2;dx<=2;dx++) {
-      this.add({x:x+dx,y:base,z,type:'stone'});
-    }
+    for(let dx=-2;dx<=2;dx++) this.add({x:x+dx,y:base,z,type:'stone'});
     for(const offset of [-2,2]) {
       for(let y=1;y<=3;y++) this.add({x:x+offset,y:base+y,z,type:'sand'});
     }
@@ -103,25 +102,28 @@ export class BlockWorld {
     this.blocks.set(blockKey(block.x,block.y,block.z),block);
   }
 
-  private rebuildMeshes():void {
-    for(const mesh of this.meshes) {
-      this.scene.remove(mesh);
-      mesh.dispose();
-    }
-    this.meshes.length=0; this.instanceKeys.clear();
-    const grouped=new Map<BlockType,BlockRecord[]>();
-    for(const block of this.blocks.values()) {
-      const group=grouped.get(block.type)??[];
-      group.push(block); grouped.set(block.type,group);
-    }
-    const matrix=new THREE.Matrix4();
-    for(const type of BLOCK_TYPES) {
-      const records=grouped.get(type.id); const material=this.materials.get(type.id);
-      if(!records?.length||!material) continue;
+  /** Rebuild only the affected material batch when a single block changes. */
+  private rebuildMeshes(onlyTypes?:BlockType[]):void {
+    const types=onlyTypes??BLOCK_TYPES.map((block)=>block.id);
+    for(const type of types) {
+      for(let index=this.meshes.length-1;index>=0;index--) {
+        const old=this.meshes[index]!;
+        if(this.meshTypes.get(old)!==type) continue;
+        this.scene.remove(old);
+        old.dispose();
+        this.instanceKeys.delete(old);
+        this.meshTypes.delete(old);
+        this.meshes.splice(index,1);
+      }
+
+      const records=[...this.blocks.values()].filter((block)=>block.type===type);
+      const material=this.materials.get(type);
+      if(!records.length||!material) continue;
       const mesh=new THREE.InstancedMesh(this.geometry,material,records.length);
-      mesh.name=`blocks-${type.id}`;
+      mesh.name=`blocks-${type}`;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       const keys:string[]=[];
+      const matrix=new THREE.Matrix4();
       records.forEach((block,index)=>{
         matrix.makeTranslation(block.x,block.y,block.z);
         mesh.setMatrixAt(index,matrix);
@@ -132,6 +134,7 @@ export class BlockWorld {
       this.scene.add(mesh);
       this.meshes.push(mesh);
       this.instanceKeys.set(mesh,keys);
+      this.meshTypes.set(mesh,type);
     }
   }
 
@@ -154,7 +157,7 @@ export class BlockWorld {
     if(!block) return null;
     const removed={...block};
     this.blocks.delete(key);
-    this.rebuildMeshes();
+    this.rebuildMeshes([block.type]);
     return removed;
   }
 
@@ -173,7 +176,7 @@ export class BlockWorld {
     if(this.blocks.has(key)) return null;
     const placed={x,y,z,type};
     this.add(placed);
-    this.rebuildMeshes();
+    this.rebuildMeshes([type]);
     return placed;
   }
 
@@ -184,12 +187,13 @@ export class BlockWorld {
   applyRemoteBlockEdit(action:'place'|'remove',block:BlockRecord):void {
     const key=blockKey(block.x,block.y,block.z);
     if(action==='remove') {
-      if(this.blocks.delete(key)) this.rebuildMeshes();
+      const existing=this.blocks.get(key);
+      if(existing&&this.blocks.delete(key)) this.rebuildMeshes([existing.type]);
       return;
     }
     if(this.blocks.has(key)||Math.abs(block.x)>WORLD_RADIUS+2||Math.abs(block.z)>WORLD_RADIUS+2||block.y < -3||block.y>32) return;
     this.add({...block});
-    this.rebuildMeshes();
+    this.rebuildMeshes([block.type]);
   }
 
   serialize():BlockRecord[] {
