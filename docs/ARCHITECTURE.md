@@ -17,21 +17,18 @@
 - `src/game/terrain.ts`: deterministic terrain helpers.
 - `src/game/worldData.ts`: save schema and input validation.
 - `src/game/storage.ts`: IndexedDB persistence with a small localStorage fallback.
-- `src/game/multiplayer.ts`: direct peer-to-peer WebRTC rooms and host-led state relay.
+- `src/game/multiplayer.ts`: PeerJS Cloud quick-play rendezvous, browser-hosted WebRTC rooms and state sync.
 
 ## Multiplayer runtime
 
-The no-service co-op mode connects devices directly. It has no application server, signaling service, STUN server, TURN relay, Cloudflare Worker or paid multiplayer provider.
+1. GitHub Pages serves only the static game client.
+2. On **Hemen çevrimiçi oyna**, the client uses PeerJS Cloud's shared signaling endpoint.
+3. The client tries app-specific room IDs in order. The first visitor to claim an available ID becomes that room's host; later clients connect to it.
+4. WebRTC data channels carry player movement, room state and block changes. STUN/TURN fallback settings are included for networks that need connectivity assistance.
+5. Each room host keeps up to four players, validates bounded movement/block edits and relays the accepted state.
+6. The 12 room slots are independent. Solo IndexedDB saves are not shared with public rooms.
 
-1. The host creates a WebRTC offer with an empty ICE-server list and shares it in a game invitation link.
-2. The guest opens the invitation and generates an answer code.
-3. The guest sends that answer code to the host out-of-band; the host pastes it into the still-open room.
-4. The two browsers establish a WebRTC data channel and exchange player/world events directly.
-5. The host controls the room roster and approval state, validates basic movement and block edit bounds, and relays accepted events to other guests.
-
-Because there is no STUN/TURN service, this is a same-local-network feature, not guaranteed cross-Internet matchmaking. The Wi-Fi router must allow wireless clients to communicate. The host browser must remain open; the room currently exists only in that live page.
-
-GitHub Pages is only the static file host for the game client. It does not carry the live multiplayer messages.
+Quick play is a public matchmaking pool, not a private friend-room system. No user account, invitation code, or user-managed server is needed, but the shared PeerJS Cloud service is an external dependency. Its availability is not guaranteed. Rooms are ephemeral and end when their host browser leaves.
 
 ## Boundaries
 
@@ -48,4 +45,4 @@ The initial implementation is a playable Creative-mode foundation, not the full 
 
 ## Persistence direction
 
-Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Do not add cloud saves without authentication, authorization, deletion, privacy and backup policies.
+Version the save schema. Add migrations when it changes. Validate every imported JSON file before touching the active world. Public quick-play worlds are temporary; solo saves remain local.
