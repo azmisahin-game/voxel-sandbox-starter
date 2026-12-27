@@ -192,7 +192,7 @@ export class MultiplayerClient {
     return this.createInviteLink();
   }
 
-  async resumeHostRoom(displayName: string): Promise<string> {
+  async resumeHostRoom(displayName: string): Promise<void> {
     const saved = readSavedHostRoom();
     if (!saved) throw new Error("Bu cihazda devam ettirilecek özel oda bulunamadı.");
     this.reset();
@@ -211,7 +211,6 @@ export class MultiplayerClient {
     );
     this.playerId = joined.playerId;
     this.connect(joined.connectionTicket);
-    return this.createInviteLink();
   }
 
   async createInviteLink(): Promise<string> {
