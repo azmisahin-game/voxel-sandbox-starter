@@ -64,21 +64,36 @@ export class BlockWorld {
     this.raycaster.setFromCamera(this.center,camera); this.raycaster.far=7;
     return this.raycaster.intersectObjects(this.meshes,false)[0];
   }
-  breakTarget(camera:THREE.Camera):BlockType|null {
+  breakTargetRecord(camera:THREE.Camera):BlockRecord|null {
     const hit=this.castFrom(camera);
     if(!hit||hit.instanceId===undefined||!(hit.object instanceof THREE.InstancedMesh)) return null;
     const key=this.instanceKeys.get(hit.object)?.[hit.instanceId]; if(!key) return null;
     const block=this.blocks.get(key); if(!block) return null;
-    this.blocks.delete(key); this.rebuildMeshes(); return block.type;
+    const removed={...block}; this.blocks.delete(key); this.rebuildMeshes(); return removed;
   }
-  placeTarget(camera:THREE.Camera,type:BlockType):boolean {
-    const hit=this.castFrom(camera); if(!hit?.face) return false;
+  breakTarget(camera:THREE.Camera):BlockType|null {
+    return this.breakTargetRecord(camera)?.type??null;
+  }
+  placeTargetRecord(camera:THREE.Camera,type:BlockType):BlockRecord|null {
+    const hit=this.castFrom(camera); if(!hit?.face) return null;
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     const p=hit.point.clone().addScaledVector(normal,0.51);
     const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);
-    if(Math.abs(x)>WORLD_RADIUS+2||Math.abs(z)>WORLD_RADIUS+2||y < -3||y>24) return false;
-    const key=blockKey(x,y,z); if(this.blocks.has(key)) return false;
-    this.add({x,y,z,type}); this.rebuildMeshes(); return true;
+    if(Math.abs(x)>WORLD_RADIUS+2||Math.abs(z)>WORLD_RADIUS+2||y < -3||y>24) return null;
+    const key=blockKey(x,y,z); if(this.blocks.has(key)) return null;
+    const placed={x,y,z,type}; this.add(placed); this.rebuildMeshes(); return placed;
+  }
+  placeTarget(camera:THREE.Camera,type:BlockType):boolean {
+    return this.placeTargetRecord(camera,type)!==null;
+  }
+  applyRemoteBlockEdit(action:'place'|'remove',block:BlockRecord):void {
+    const key=blockKey(block.x,block.y,block.z);
+    if(action==='remove') {
+      if(this.blocks.delete(key)) this.rebuildMeshes();
+      return;
+    }
+    if(this.blocks.has(key)||Math.abs(block.x)>WORLD_RADIUS+2||Math.abs(block.z)>WORLD_RADIUS+2||block.y < -3||block.y>24) return;
+    this.add({...block}); this.rebuildMeshes();
   }
   serialize():BlockRecord[] { return [...this.blocks.values()].map(block=>({...block})); }
   load(records:BlockRecord[],seed:number):void {
