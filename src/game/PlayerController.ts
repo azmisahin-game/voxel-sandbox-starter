@@ -3,7 +3,7 @@ import { WORLD_RADIUS } from './terrain';
 export class PlayerController {
   private readonly keys=new Set<string>();
   private moveX=0; private moveY=0; private yaw=0.4; private pitch=-0.18;
-  private verticalVelocity=0; private jumpQueued=false; private lookPointer:number|null=null;
+  private verticalVelocity=0; private jumpQueued=false; private glideHeld=false; private lookPointer:number|null=null;
   private lastTouchX=0; private lastTouchY=0;
   constructor(
     private readonly camera:THREE.PerspectiveCamera,
@@ -44,6 +44,7 @@ export class PlayerController {
   }
   setJoystick(x:number,y:number):void {this.moveX=THREE.MathUtils.clamp(x,-1,1);this.moveY=THREE.MathUtils.clamp(y,-1,1);}
   requestJump():void {this.jumpQueued=true;}
+  setGlideHeld(held:boolean):void {this.glideHeld=held;}
   update(deltaSeconds:number):void {
     const dt=Math.min(deltaSeconds,0.05);
     const forward=Math.max(-1,Math.min(1,Number(this.keys.has('w')||this.keys.has('arrowup'))-Number(this.keys.has('s')||this.keys.has('arrowdown'))+this.moveY));
@@ -72,7 +73,14 @@ export class PlayerController {
     this.camera.position.z=THREE.MathUtils.clamp(this.camera.position.z,-WORLD_RADIUS+1,WORLD_RADIUS-1);
     const floor=this.surfaceHeight(this.camera.position.x,this.camera.position.z)+2.15;
     if(this.jumpQueued&&this.camera.position.y<=floor+0.04)this.verticalVelocity=5.2;
-    this.jumpQueued=false; this.verticalVelocity-=15*dt; this.camera.position.y+=this.verticalVelocity*dt;
+    this.jumpQueued=false;
+    const gliding=(this.glideHeld||this.keys.has(' '))&&this.camera.position.y>floor+0.18&&this.verticalVelocity<0;
+    if(gliding) {
+      this.verticalVelocity=Math.max(this.verticalVelocity-3.6*dt,-2.35);
+    } else {
+      this.verticalVelocity-=15*dt;
+    }
+    this.camera.position.y+=this.verticalVelocity*dt;
     if(this.camera.position.y<floor){this.camera.position.y=floor;this.verticalVelocity=0;}
   }
   snapshot():{x:number;y:number;z:number;yaw:number;pitch:number} {
