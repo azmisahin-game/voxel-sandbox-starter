@@ -222,6 +222,7 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
     let avatar=remoteAvatars.get(item.id);
     if(!avatar) {
       const model=new CharacterAvatar(scene,paletteIndex);
+      model.setPose(item.position,item.position.yaw);
       const nameTag=createPlayerNameTag(item.name);
       model.group.add(nameTag.sprite);
       avatar={model,target:target.clone(),yaw:item.position.yaw,lastPosition:target.clone(),isMoving:false,nameTag};
@@ -232,6 +233,7 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
       avatar.target.copy(target);
       avatar.yaw=item.position.yaw;
       avatar.model.setPaletteIndex(paletteIndex);
+      avatar.model.setPose(item.position,item.position.yaw);
     }
   }
   friendsPlayerList.textContent='';
