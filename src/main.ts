@@ -257,6 +257,7 @@ function handleRoomMessage(event:RoomMessage):void {
   } else if(event.type==='room:closed') {
     multiplayer.disconnect();clearRemoteAvatars();friendsStatus.textContent='Oda kapandı. Yeniden oynamak için sayfayı yenile.';
   } else if(event.type==='connection:closed'||event.type==='connection:error') {
+    starShardHunt.clearPending();
     friendsStatus.textContent=typeof event.message==='string'?event.message:'Oda bağlantısı kesildi. Yeniden eşleşmek için sayfayı yenile.';
   } else if(event.type==='error'&&typeof event.message==='string') {
     friendsStatus.textContent=event.message;
@@ -301,6 +302,8 @@ function placeBlock():void {
   }
 }
 $('#start-creative').addEventListener('click',()=>{
+  starShardHunt.reset();
+  updateQuestProgress();
   startGame();
   if(!isMultiplayerConfigured()) {
     friendsStatus.textContent='Bu tarayıcı çevrimiçi bağlantıyı desteklemiyor. Tek kişilik oyun açık.';
@@ -318,7 +321,11 @@ $('#start-creative').addEventListener('click',()=>{
       message('Şimdilik tek kişilik dünyada oynuyorsun.');
     });
 });
-$('#start-solo').addEventListener('click',startGame);
+$('#start-solo').addEventListener('click',()=>{
+  starShardHunt.reset();
+  updateQuestProgress();
+  startGame();
+});
 $('#how-to-play').addEventListener('click',()=>{helpPanel.hidden=false;});
 document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button=>{
   button.addEventListener('click',()=>{const panel=button.dataset.close;if(panel) $(`#${panel}`).hidden=true;});
