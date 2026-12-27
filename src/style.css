@@ -99,3 +99,8 @@
   .studio-tool-button{flex:1;padding:0 7px}
   .art-canvas{height:43vh;min-height:220px}
 }
+
+.appearance-picker{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:-6px 0 15px;text-align:left}
+.appearance-picker label{display:grid;gap:5px;color:#6b8794;font-size:10px;font-weight:900}
+.appearance-picker select{width:100%;min-width:0;min-height:36px;padding:0 9px;border:1px solid #d5e5e8;border-radius:10px;color:#315d74;background:#f8fbf8;font:700 11px system-ui,sans-serif}
+.appearance-picker select:focus-visible{outline:3px solid #ffd66e;outline-offset:2px}
