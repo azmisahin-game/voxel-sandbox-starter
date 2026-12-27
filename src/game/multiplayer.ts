@@ -148,7 +148,6 @@ export class MultiplayerClient {
   private collectedShards = new Set<string>();
   private roomSlot = 0;
   private privateRoomToken: string | null = null;
-  private privateRoomPeerId = "";
   onMessage: ((message: RoomMessage) => void) | null = null;
 
   get isConnected(): boolean {
@@ -187,7 +186,6 @@ export class MultiplayerClient {
     this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
     this.privateRoomToken = randomId();
     const roomId = `little-realms-private-${randomId()}`;
-    this.privateRoomPeerId = roomId;
 
     const candidate = new Peer(roomId, PEER_OPTIONS);
     this.peer = candidate;
@@ -743,6 +741,5 @@ export class MultiplayerClient {
     this.collectedShards.clear();
     this.roomSlot = 0;
     this.privateRoomToken = null;
-    this.privateRoomPeerId = "";
   }
 }
