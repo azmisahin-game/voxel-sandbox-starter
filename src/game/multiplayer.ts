@@ -147,6 +147,8 @@ export class MultiplayerClient {
   private blocks: BlockRecord[] = [];
   private collectedShards = new Set<string>();
   private roomSlot = 0;
+  private privateRoomToken: string | null = null;
+  private privateRoomPeerId = "";
   onMessage: ((message: RoomMessage) => void) | null = null;
 
   get isConnected(): boolean {
@@ -168,6 +170,150 @@ export class MultiplayerClient {
 
   get currentPlayerId(): string {
     return this.playerId;
+  }
+
+  async createPrivateRoom(
+    world: { seed: number; blocks: Array<BlockRecord> },
+    displayName: string,
+  ): Promise<void> {
+    this.reset();
+    if (!isMultiplayerConfigured()) {
+      throw new Error("Bu tarayıcı çevrimiçi oyunu desteklemiyor. Güncel Safari, Chrome veya Edge kullan.");
+    }
+
+    this.playerId = randomId();
+    this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
+    this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
+    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
+    this.privateRoomToken = randomId();
+    const roomId = `little-realms-private-${randomId()}`;
+    this.privateRoomPeerId = roomId;
+
+    const candidate = new Peer(roomId, PEER_OPTIONS);
+    this.peer = candidate;
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      candidate.on("open", () => {
+        if (settled) return;
+        settled = true;
+        this.host = true;
+        this.approved = true;
+        this.roomSlot = -1;
+        this.players.set(this.playerId, {
+          id: this.playerId,
+          name: this.playerName,
+          role: "host",
+          status: "approved",
+          position: null,
+        });
+        candidate.on("connection", (connection) => this.attachHostConnection(connection));
+        candidate.on("disconnected", () => {
+          this.onMessage?.({
+            type: "connection:error",
+            message: "Özel oda bağlantısı koptu. Sayfayı yenileyerek yeniden açabilirsin.",
+          });
+        });
+        this.publishPlayers();
+        const invite = new URL(window.location.href);
+        invite.hash = new URLSearchParams({
+          join: roomId,
+          key: this.privateRoomToken ?? "",
+        }).toString();
+        this.onMessage?.({ type: "room:host-ready", private: true, inviteUrl: invite.toString() });
+        resolve();
+      });
+      candidate.on("error", (error) => {
+        if (settled) return;
+        settled = true;
+        candidate.destroy();
+        this.peer = null;
+        reject(new Error(`Özel oda açılamadı: ${error.type}`));
+      });
+    });
+  }
+
+  async joinPrivateRoom(roomId: string, token: string, displayName: string): Promise<void> {
+    if (!/^little-realms-private-[a-f0-9-]{36}$/i.test(roomId) || !/^[a-f0-9-]{36}$/i.test(token)) {
+      throw new Error("Davet bağlantısı geçersiz veya eksik.");
+    }
+    this.reset();
+    if (!isMultiplayerConfigured()) {
+      throw new Error("Bu tarayıcı çevrimiçi oyunu desteklemiyor. Güncel Safari, Chrome veya Edge kullan.");
+    }
+
+    this.playerId = randomId();
+    this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
+    const peer = new Peer(`lr-player-${randomId()}`, PEER_OPTIONS);
+    this.peer = peer;
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let timeout = 0;
+      let connection: DataConnection | null = null;
+
+      const fail = (reason: string) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        connection?.close();
+        peer.destroy();
+        if (this.peer === peer) this.peer = null;
+        this.guestConnection = null;
+        this.approved = false;
+        reject(new Error(reason));
+      };
+
+      peer.on("open", () => {
+        connection = peer.connect(roomId, {
+          reliable: true,
+          serialization: "json",
+          metadata: { app: APP_ID, version: 1 },
+        });
+        this.guestConnection = connection;
+        timeout = window.setTimeout(() => fail("Özel oda yanıt vermedi. Davet sahibinden yeni bağlantı iste."), 15_000);
+
+        connection.on("open", () => {
+          sendChannel(connection!, {
+            type: "hello",
+            app: APP_ID,
+            token,
+            playerId: this.playerId,
+            displayName: this.playerName,
+          });
+        });
+
+        connection.on("data", (raw: unknown) => {
+          const message = parseMessage(raw);
+          if (!message) return;
+          if (message.type === "room:full" || message.type === "error") {
+            fail(typeof message.message === "string" ? message.message : "Özel odaya katılınamadı.");
+            return;
+          }
+          if (message.type === "room:approved") {
+            if (typeof message.playerId === "string") this.playerId = message.playerId;
+            this.host = false;
+            this.approved = true;
+            settled = true;
+            window.clearTimeout(timeout);
+            this.roomSlot = -1;
+            resolve();
+          }
+          this.onMessage?.(message);
+        });
+
+        connection.on("error", () => fail("Özel oda bağlantısı kurulamadı."));
+        connection.on("close", () => {
+          if (!settled) {
+            fail("Özel oda bağlantısı kapandı. Davet sahibinden yeni bağlantı iste.");
+          } else if (this.approved && !this.host) {
+            this.approved = false;
+            this.onMessage?.({ type: "connection:closed" });
+          }
+        });
+      });
+
+      peer.on("error", (error) => fail(`Davet bağlantısı kurulamadı: ${error.type}`));
+    });
   }
 
   async quickPlay(
@@ -342,6 +488,11 @@ export class MultiplayerClient {
     const session = this.hostConnections.get(connection.peer);
 
     if (message.type === "hello") {
+      if (this.privateRoomToken && message.token !== this.privateRoomToken) {
+        sendChannel(connection, { type: "error", message: "Bu davet bağlantısı geçerli değil." });
+        connection.close();
+        return;
+      }
       if (session) return;
       if (this.locked) {
         sendChannel(connection, { type: "error", message: "Bu oyun odası yeni oyunculara kapalı." });
@@ -591,5 +742,7 @@ export class MultiplayerClient {
     this.blocks = [];
     this.collectedShards.clear();
     this.roomSlot = 0;
+    this.privateRoomToken = null;
+    this.privateRoomPeerId = "";
   }
 }
