@@ -57,10 +57,10 @@
 .quest-hud span{justify-self:end;min-width:28px;padding:4px 7px;border-radius:20px;color:#fff;background:#52a8bd;text-align:center;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
 @media(pointer:coarse){.quest-hud{top:62px;min-width:164px;padding:7px 10px}}
 
-.guide-talk{position:absolute;z-index:7;top:72px;left:50%;transform:translateX(-50%);min-height:40px;padding:8px 15px;border:1px solid rgba(255,255,255,.82);border-radius:999px;color:#315d74;background:rgba(255,253,245,.93);box-shadow:0 6px 20px rgba(35,82,107,.16);font-size:12px;font-weight:900;white-space:nowrap;backdrop-filter:blur(10px)}
+.guide-talk{position:absolute;z-index:7;top:130px;left:50%;transform:translateX(-50%);min-height:40px;padding:8px 15px;border:1px solid rgba(255,255,255,.82);border-radius:999px;color:#315d74;background:rgba(255,253,245,.93);box-shadow:0 6px 20px rgba(35,82,107,.16);font-size:12px;font-weight:900;white-space:nowrap;backdrop-filter:blur(10px)}
 .guide-talk:active{transform:translate(-50%,2px)}
 .guide-dialog{position:absolute;z-index:15;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90vw,390px);padding:24px;border:1px solid rgba(255,255,255,.86);border-radius:23px;color:#315d74;background:rgba(255,253,245,.97);box-shadow:var(--shadow);text-align:left;touch-action:pan-y}
 .guide-dialog h2{margin:0 0 8px;font-size:24px;color:#315d74}
 .guide-dialog p:not(.guide-eyebrow){margin:0 0 18px;color:#658391;font-size:14px;line-height:1.65}
 .guide-eyebrow{margin:0 0 6px;color:#8e9daa;font-size:9px;font-weight:900;letter-spacing:.16em}
-@media(max-width:540px){.guide-talk{top:62px;min-height:38px;font-size:11px}.guide-dialog{padding:21px}}
+@media(max-width:540px){.guide-talk{top:116px;min-height:38px;font-size:11px}.guide-dialog{padding:21px}}
