@@ -50,6 +50,30 @@
         </div>
       </div>
     </section>
+    <section id="art-studio-panel" class="art-studio-panel" hidden aria-labelledby="art-studio-title">
+      <div class="art-studio-header">
+        <div>
+          <p class="studio-eyebrow">LITTLE REALMS · CREATIVE STUDIO</p>
+          <h2 id="art-studio-title">Ortak Çizim Stüdyosu</h2>
+          <p id="art-studio-status">Aynı odadaki herkes bu tuvale çizim yapabilir.</p>
+        </div>
+        <button id="close-art-studio" class="panel-close" aria-label="Çizim stüdyosunu kapat" type="button">×</button>
+      </div>
+      <div class="art-toolbar">
+        <div id="art-palette" class="art-palette" aria-label="Çizim renkleri"></div>
+        <label class="art-size-control" for="art-width">Kalem
+          <input id="art-width" type="range" min="2" max="18" value="5" />
+        </label>
+        <div class="art-actions">
+          <button id="art-eraser" class="studio-tool-button" type="button">Silgi</button>
+          <button id="art-undo" class="studio-tool-button" type="button">Geri al</button>
+          <button id="art-clear" class="studio-tool-button" type="button">Panoyu temizle</button>
+          <button id="art-export" class="studio-tool-button accent" type="button">PNG kaydet</button>
+        </div>
+      </div>
+      <canvas id="art-canvas" class="art-canvas" aria-label="Arkadaşlarınla birlikte çizim yapabileceğin ortak tuval"></canvas>
+      <p class="art-studio-footnote">Çizimler bu odadaki oyuncularla paylaşılır. Metin veya sohbet alanı yoktur. Panoyu temizleme yetkisi oda sahibindedir.</p>
+    </section>
     <section id="help-panel" class="floating-panel" hidden aria-labelledby="help-title">
       <button class="panel-close" data-close="help-panel" aria-label="Kapat" type="button">×</button>
       <h2 id="help-title">Nasıl oynanır?</h2>
@@ -65,6 +89,7 @@
     <header id="game-hud" class="hud" hidden>
       <div class="hud-brand"><span class="mini-mark">✦</span><span>Little Realms</span></div>
       <div class="hud-actions">
+        <button id="open-art-studio" class="hud-button" type="button">Atölye</button>
         <button id="toggle-audio" class="hud-button" type="button">Ses: açık</button>
         <button id="save-world" class="hud-button" type="button">Kaydet</button>
         <button id="friends-room" class="hud-button" type="button">Oyuncular</button>
