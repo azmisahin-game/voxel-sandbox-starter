@@ -31,6 +31,8 @@ jobs:
         run: npm run lint
       - name: Check multiplayer Worker syntax
         run: node --check server/src/index.js
+      - name: Validate Cloudflare Worker bundle
+        run: npx --yes wrangler@latest deploy --dry-run
       - name: Unit tests
         run: npm run test
       - name: Production build
