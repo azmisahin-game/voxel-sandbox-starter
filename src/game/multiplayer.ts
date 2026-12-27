@@ -2,6 +2,7 @@ import { Peer, type DataConnection } from "peerjs";
 import { isBlockType } from "./blockTypes";
 import { STAR_SHARD_SPOTS } from "./starShards";
 import { terrainHeight } from "./terrain";
+import { isArtStroke, MAX_SHARED_ART_STROKES, type ArtStroke } from "./artStudio";
 
 export const SAFE_PLAYER_NAMES = [
   "Papatya",
@@ -40,6 +41,7 @@ type HostConnection = {
   playerId: string;
   lastMoveAt: number;
   lastEditAt: number;
+  lastArtAt: number;
 };
 
 const APP_ID = "little-realms-azmisahin-game-v2";
@@ -146,6 +148,7 @@ export class MultiplayerClient {
   private roomSeed = 1337;
   private blocks: BlockRecord[] = [];
   private collectedShards = new Set<string>();
+  private artStrokes: ArtStroke[] = [];
   private roomSlot = 0;
   private privateRoomToken: string | null = null;
   onMessage: ((message: RoomMessage) => void) | null = null;
@@ -515,6 +518,7 @@ export class MultiplayerClient {
         playerId,
         lastMoveAt: 0,
         lastEditAt: 0,
+        lastArtAt: 0,
       });
       this.players.set(playerId, {
         id: playerId,
@@ -562,6 +566,20 @@ export class MultiplayerClient {
       return;
     }
 
+    if (message.type === "art:stroke") {
+      const now = Date.now();
+      if (now - session.lastArtAt < 80 || !isArtStroke(message.stroke)) return;
+      session.lastArtAt = now;
+      this.acceptArtStroke(message.stroke, session.playerId, connection);
+      return;
+    }
+
+    if (message.type === "art:undo") {
+      if (typeof message.id !== "string") return;
+      this.acceptArtUndo(message.id, session.playerId);
+      return;
+    }
+
     if (message.type === "block:edit") {
       const action = message.action;
       const block = message.block;
@@ -604,6 +622,7 @@ export class MultiplayerClient {
       totalChunks,
       roomSlot: this.roomSlot + 1,
       collectedShards: [...this.collectedShards],
+      artStrokes: this.artStrokes,
     });
     for (let index = 0; index < totalChunks; index += 1) {
       sendChannel(connection, {
@@ -664,6 +683,62 @@ export class MultiplayerClient {
     }
   }
 
+  private acceptArtStroke(stroke: ArtStroke, authorId: string, source?: DataConnection): void {
+    if (this.artStrokes.some((existing) => existing.id === stroke.id)) return;
+    const accepted: ArtStroke = {
+      id: stroke.id,
+      color: stroke.color,
+      width: stroke.width,
+      points: stroke.points.map((point) => ({ x: point.x, y: point.y })),
+      authorId,
+    };
+    this.artStrokes.push(accepted);
+    while (this.artStrokes.length > MAX_SHARED_ART_STROKES) this.artStrokes.shift();
+    this.onMessage?.({ type: "art:stroke", stroke: accepted });
+    for (const session of this.hostConnections.values()) {
+      if (session.connection !== source && session.connection.open) {
+        sendChannel(session.connection, { type: "art:stroke", stroke: accepted });
+      }
+    }
+  }
+
+  private acceptArtUndo(id: string, authorId: string): void {
+    const index = this.artStrokes.findIndex((stroke) => stroke.id === id && stroke.authorId === authorId);
+    if (index < 0) return;
+    this.artStrokes.splice(index, 1);
+    this.onMessage?.({ type: "art:undo", id });
+    for (const session of this.hostConnections.values()) {
+      if (session.connection.open) sendChannel(session.connection, { type: "art:undo", id });
+    }
+  }
+
+  sendArtStroke(stroke: ArtStroke): void {
+    if (!isArtStroke(stroke)) return;
+    if (this.host) {
+      this.acceptArtStroke(stroke, this.playerId);
+    } else if (this.isApproved && this.guestConnection) {
+      sendChannel(this.guestConnection, { type: "art:stroke", stroke });
+    }
+  }
+
+  undoArtStroke(id: string): void {
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return;
+    if (this.host) {
+      this.acceptArtUndo(id, this.playerId);
+    } else if (this.isApproved && this.guestConnection) {
+      sendChannel(this.guestConnection, { type: "art:undo", id });
+    }
+  }
+
+  clearArtBoard(): void {
+    if (!this.host) return;
+    this.artStrokes = [];
+    this.onMessage?.({ type: "art:clear" });
+    for (const session of this.hostConnections.values()) {
+      if (session.connection.open) sendChannel(session.connection, { type: "art:clear" });
+    }
+  }
+
   editBlock(action: "place" | "remove", block: BlockRecord): void {
     if (this.host) {
       const key = (item: BlockRecord) => `${item.x},${item.y},${item.z}`;
@@ -716,6 +791,7 @@ export class MultiplayerClient {
     this.host = false;
     this.approved = false;
     this.blocks = [];
+    this.artStrokes = [];
   }
 
   disconnect(): void {
@@ -739,6 +815,7 @@ export class MultiplayerClient {
     this.roomSeed = 1337;
     this.blocks = [];
     this.collectedShards.clear();
+    this.artStrokes = [];
     this.roomSlot = 0;
     this.privateRoomToken = null;
   }
