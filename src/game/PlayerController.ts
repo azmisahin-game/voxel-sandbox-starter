@@ -212,15 +212,21 @@ export class PlayerController {
   }
 
   private syncCamera(): void {
+    // A shoulder camera keeps the avatar out of the center reticle while
+    // preserving the familiar orbit controls of a third-person sandbox.
     const focus = new THREE.Vector3(this.position.x, this.position.y - 0.78, this.position.z);
-    const distance = 4.65;
+    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const aim = focus.clone().addScaledVector(forward, 2.35);
+    aim.y += Math.sin(this.pitch) * 2.35;
+    const distance = 5.55;
     const horizontal = Math.cos(this.pitch) * distance;
     const vertical = 1.05 - Math.sin(this.pitch) * distance;
-    this.camera.position.set(
-      focus.x + Math.sin(this.yaw) * horizontal,
-      focus.y + vertical,
-      focus.z + Math.cos(this.yaw) * horizontal,
-    );
-    this.camera.lookAt(focus);
+    const cameraPosition = focus.clone()
+      .addScaledVector(forward, -horizontal)
+      .addScaledVector(right, 0.82);
+    cameraPosition.y += vertical;
+    this.camera.position.copy(cameraPosition);
+    this.camera.lookAt(aim);
   }
 }

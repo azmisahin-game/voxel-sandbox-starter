@@ -34,4 +34,22 @@ describe('player block collision',()=>{
     world.applyRemoteBlockEdit('place',blocker);
     expect(world.isPlayerBlocked(x+0.6,z,feetY)).toBe(true);
   });
+
+  it('prevents placing a block inside the player while allowing nearby placement',()=>{
+    world=new BlockWorld(new THREE.Scene());
+    const x=18;
+    const z=18;
+    const player={x,y:world.surfaceHeight(x,z)+2.15,z};
+    expect(world.canPlaceBlockAt(x,world.surfaceHeight(x,z)+1,z,player)).toBe(false);
+    expect(world.canPlaceBlockAt(x+2,world.surfaceHeight(x+2,z)+1,z,player)).toBe(true);
+  });
+
+  it('rejects placement in an already occupied cell',()=>{
+    world=new BlockWorld(new THREE.Scene());
+    const x=18;
+    const z=18;
+    const y=world.surfaceHeight(x,z)+1;
+    world.applyRemoteBlockEdit('place',{x,y,z,type:'stone'});
+    expect(world.canPlaceBlockAt(x,y,z)).toBe(false);
+  });
 });

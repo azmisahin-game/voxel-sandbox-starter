@@ -13,6 +13,8 @@ export class BlockWorld {
   private readonly raycaster = new THREE.Raycaster();
   private readonly center = new THREE.Vector2(0,0);
   private readonly water:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>;
+  private readonly targetOutline:THREE.LineSegments;
+  private readonly placementPreview:THREE.Mesh<THREE.BoxGeometry,THREE.MeshBasicMaterial>;
   private seed = 1337;
 
   constructor(private readonly scene:THREE.Scene) {
@@ -37,6 +39,25 @@ export class BlockWorld {
     this.water.rotation.x=-Math.PI/2;
     this.water.position.y=-0.43;
     this.scene.add(this.water);
+
+    const outlineBox=new THREE.BoxGeometry(1.035,1.035,1.035);
+    const outlineGeometry=new THREE.EdgesGeometry(outlineBox);
+    outlineBox.dispose();
+    const outlineMaterial=new THREE.LineBasicMaterial({color:0xffd66e,transparent:true,opacity:0.98,depthTest:true});
+    this.targetOutline=new THREE.LineSegments(outlineGeometry,outlineMaterial);
+    this.targetOutline.visible=false;
+    this.targetOutline.renderOrder=5;
+    this.scene.add(this.targetOutline);
+
+    const previewGeometry=new THREE.BoxGeometry(0.96,0.96,0.96);
+    const previewMaterial=new THREE.MeshBasicMaterial({
+      color:0x75d99a,transparent:true,opacity:0.38,depthWrite:false,
+    });
+    this.placementPreview=new THREE.Mesh(previewGeometry,previewMaterial);
+    this.placementPreview.visible=false;
+    this.placementPreview.renderOrder=4;
+    this.scene.add(this.placementPreview);
+
     this.generate(1337);
   }
 
@@ -172,15 +193,65 @@ export class BlockWorld {
     return this.raycaster.intersectObjects(this.meshes,false)[0];
   }
 
+  private recordFromHit(hit:THREE.Intersection<THREE.Object3D>):BlockRecord|null {
+    if(hit.instanceId===undefined||!(hit.object instanceof THREE.InstancedMesh)) return null;
+    const key=this.instanceKeys.get(hit.object)?.[hit.instanceId];
+    return key?this.blocks.get(key)??null:null;
+  }
+
+  private placementFromHit(hit:THREE.Intersection<THREE.Object3D>):BlockRecord|null {
+    if(!hit.face) return null;
+    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    const point=hit.point.clone().addScaledVector(normal,0.51);
+    return {x:Math.round(point.x),y:Math.round(point.y),z:Math.round(point.z),type:'grass'};
+  }
+
+  private isValidPlacement(block:BlockRecord,playerPosition?:{x:number;y:number;z:number}):boolean {
+    if(Math.abs(block.x)>WORLD_RADIUS+2||Math.abs(block.z)>WORLD_RADIUS+2||block.y < -3||block.y>32) return false;
+    if(this.blocks.has(blockKey(block.x,block.y,block.z))) return false;
+    if(playerPosition) {
+      const playerFeet=playerPosition.y-1.65;
+      const playerHead=playerFeet+1.8;
+      const blockBottom=block.y-0.5;
+      const blockTop=block.y+0.5;
+      const closestX=THREE.MathUtils.clamp(playerPosition.x,block.x-0.5,block.x+0.5);
+      const closestZ=THREE.MathUtils.clamp(playerPosition.z,block.z-0.5,block.z+0.5);
+      const overlapsHorizontally=Math.hypot(playerPosition.x-closestX,playerPosition.z-closestZ)<0.42;
+      const overlapsVertically=blockTop>playerFeet&&blockBottom<playerHead;
+      if(overlapsHorizontally&&overlapsVertically) return false;
+    }
+    return true;
+  }
+
+  canPlaceBlockAt(x:number,y:number,z:number,playerPosition?:{x:number;y:number;z:number}):boolean {
+    return this.isValidPlacement({x,y,z,type:'grass'},playerPosition);
+  }
+
+  /** Keeps a visible target and a validity-colored ghost block under the crosshair. */
+  updateInteractionPreview(camera:THREE.Camera,type:BlockType,playerPosition:{x:number;y:number;z:number}):void {
+    const hit=this.castFrom(camera);
+    const target=hit?this.recordFromHit(hit):null;
+    this.targetOutline.visible=!!target;
+    if(target) this.targetOutline.position.set(target.x,target.y,target.z);
+
+    const candidate=hit?this.placementFromHit(hit):null;
+    if(!candidate) {
+      this.placementPreview.visible=false;
+      return;
+    }
+    candidate.type=type;
+    this.placementPreview.visible=true;
+    this.placementPreview.position.set(candidate.x,candidate.y,candidate.z);
+    this.placementPreview.material.color.setHex(this.isValidPlacement(candidate,playerPosition)?0x75d99a:0xe77a70);
+  }
+
   breakTargetRecord(camera:THREE.Camera):BlockRecord|null {
     const hit=this.castFrom(camera);
-    if(!hit||hit.instanceId===undefined||!(hit.object instanceof THREE.InstancedMesh)) return null;
-    const key=this.instanceKeys.get(hit.object)?.[hit.instanceId];
-    if(!key) return null;
-    const block=this.blocks.get(key);
+    if(!hit) return null;
+    const block=this.recordFromHit(hit);
     if(!block) return null;
     const removed={...block};
-    this.blocks.delete(key);
+    this.blocks.delete(blockKey(block.x,block.y,block.z));
     this.rebuildMeshes([block.type]);
     return removed;
   }
@@ -189,16 +260,13 @@ export class BlockWorld {
     return this.breakTargetRecord(camera)?.type??null;
   }
 
-  placeTargetRecord(camera:THREE.Camera,type:BlockType):BlockRecord|null {
+  placeTargetRecord(camera:THREE.Camera,type:BlockType,playerPosition?:{x:number;y:number;z:number}):BlockRecord|null {
     const hit=this.castFrom(camera);
-    if(!hit?.face) return null;
-    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    const p=hit.point.clone().addScaledVector(normal,0.51);
-    const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);
-    if(Math.abs(x)>WORLD_RADIUS+2||Math.abs(z)>WORLD_RADIUS+2||y < -3||y>32) return null;
-    const key=blockKey(x,y,z);
-    if(this.blocks.has(key)) return null;
-    const placed={x,y,z,type};
+    if(!hit) return null;
+    const candidate=this.placementFromHit(hit);
+    if(!candidate) return null;
+    const placed={...candidate,type};
+    if(!this.isValidPlacement(placed,playerPosition)) return null;
     this.add(placed);
     this.rebuildMeshes([type]);
     return placed;
@@ -245,6 +313,12 @@ export class BlockWorld {
     this.instanceKeys.clear();
     this.meshTypes.clear();
     this.scene.remove(this.water);
+    this.scene.remove(this.targetOutline);
+    this.targetOutline.geometry.dispose();
+    (this.targetOutline.material as THREE.Material).dispose();
+    this.scene.remove(this.placementPreview);
+    this.placementPreview.geometry.dispose();
+    this.placementPreview.material.dispose();
     this.geometry.dispose();
     this.water.geometry.dispose();
     this.water.material.dispose();
