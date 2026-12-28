@@ -182,13 +182,14 @@ export class PlayerController {
 
       const nextX = THREE.MathUtils.clamp(this.position.x + dx, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const xGround = this.surfaceHeight(nextX, this.position.z);
-      if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, xGround + 0.5)) {
+      const playerFeet = this.position.y - 1.65;
+      if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, playerFeet)) {
         this.position.x = nextX;
       }
 
       const nextZ = THREE.MathUtils.clamp(this.position.z + dz, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const zGround = this.surfaceHeight(this.position.x, nextZ);
-      if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, zGround + 0.5)) {
+      if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, playerFeet)) {
         this.position.z = nextZ;
       }
     }
