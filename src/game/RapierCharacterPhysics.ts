@@ -83,24 +83,42 @@ export class RapierCharacterPhysics {
         ceilingHit: delta.y > 0.001 && movement.y < delta.y - 0.002,
       };
     };
-    const base = moveOnce(capsuleCenter, desired);
-    const wantedHorizontal = Math.hypot(desired.x, desired.z);
-    const movedHorizontal = Math.hypot(base.movement.x, base.movement.z);
-    const rejectedX = desired.x - base.movement.x;
-    const rejectedZ = desired.z - base.movement.z;
+
+    // Sweep horizontal motion and gravity separately. A downward ground-contact
+    // query must never be mistaken for a horizontal wall, otherwise the player
+    // receives a false contact normal while standing on a perfectly flat floor.
+    const horizontalDelta = { x: desired.x, y: 0, z: desired.z };
+    let horizontal: ReturnType<typeof moveOnce>;
+    let vertical: ReturnType<typeof moveOnce>;
+    if (desired.y > 0.001) {
+      // On a jump, rise first so a low obstacle does not block the take-off.
+      vertical = moveOnce(capsuleCenter, { x: 0, y: desired.y, z: 0 });
+      const raisedCenter = {
+        x: capsuleCenter.x + vertical.movement.x,
+        y: capsuleCenter.y + vertical.movement.y,
+        z: capsuleCenter.z + vertical.movement.z,
+      };
+      horizontal = moveOnce(raisedCenter, horizontalDelta);
+    } else {
+      // While grounded/falling, resolve walls first, then settle vertically.
+      horizontal = moveOnce(capsuleCenter, horizontalDelta);
+    }
+
+    const wantedHorizontal = Math.hypot(horizontalDelta.x, horizontalDelta.z);
+    const rejectedX = horizontalDelta.x - horizontal.movement.x;
+    const rejectedZ = horizontalDelta.z - horizontal.movement.z;
     const rejectedHorizontal = Math.hypot(rejectedX, rejectedZ);
     const horizontalBlocked = wantedHorizontal > 0.001 && rejectedHorizontal > 0.002;
     const horizontalBlockNormal = horizontalBlocked
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
+    const movedHorizontal = Math.hypot(horizontal.movement.x, horizontal.movement.z);
     const blockedByObstacle = wantedHorizontal > 0.04 && movedHorizontal < wantedHorizontal - 0.025;
 
-    // Native autostep is kept enabled, but on grounded movement we also use a
-    // deterministic three-part step when Rapier's normal sweep stops at a ledge.
-    // This path is never attempted while airborne, and it still uses Rapier
-    // collision queries for the ceiling, side walls and landing surface.
+    // Native autostep is kept enabled; a grounded-only fallback helps clear
+    // single-block ledges without allowing airborne wall climbing.
     if (groundedBefore && desired.y <= 0.02 && blockedByObstacle) {
-      const maxStepHeight = 1.1;
+      const maxStepHeight = 1.05;
       const raised = moveOnce(capsuleCenter, { x: 0, y: maxStepHeight, z: 0 });
       if (!raised.ceilingHit && raised.movement.y >= maxStepHeight - 0.04) {
         const raisedCenter = {
@@ -108,7 +126,7 @@ export class RapierCharacterPhysics {
           y: capsuleCenter.y + raised.movement.y,
           z: capsuleCenter.z + raised.movement.z,
         };
-        const crossed = moveOnce(raisedCenter, { x: desired.x, y: 0, z: desired.z });
+        const crossed = moveOnce(raisedCenter, horizontalDelta);
         const crossedCenter = {
           x: raisedCenter.x + crossed.movement.x,
           y: raisedCenter.y + crossed.movement.y,
@@ -125,32 +143,48 @@ export class RapierCharacterPhysics {
               z: position.z + raised.movement.z + crossed.movement.z + landed.movement.z,
             };
             const stepUp = finalPosition.y - position.y;
-            if (stepUp > 0.45 && stepUp <= 1.1) {
+            if (stepUp > 0.45 && stepUp <= maxStepHeight) {
               this.characterCollider.setTranslation({
                 x: capsuleCenter.x + finalPosition.x - position.x,
                 y: capsuleCenter.y + finalPosition.y - position.y,
                 z: capsuleCenter.z + finalPosition.z - position.z,
               });
-              return { position: finalPosition, grounded: true, ceilingHit: false, horizontalBlocked: false, horizontalBlockNormal: null };
+              return {
+                position: finalPosition,
+                grounded: true,
+                ceilingHit: false,
+                horizontalBlocked: false,
+                horizontalBlockNormal: null,
+              };
             }
           }
         }
       }
     }
 
-    this.characterCollider.setTranslation({
-      x: capsuleCenter.x + base.movement.x,
-      y: capsuleCenter.y + base.movement.y,
-      z: capsuleCenter.z + base.movement.z,
-    });
+    if (desired.y <= 0.001) {
+      const horizontalCenter = {
+        x: capsuleCenter.x + horizontal.movement.x,
+        y: capsuleCenter.y + horizontal.movement.y,
+        z: capsuleCenter.z + horizontal.movement.z,
+      };
+      vertical = moveOnce(horizontalCenter, { x: 0, y: desired.y, z: 0 });
+    }
+
+    const finalCenter = {
+      x: capsuleCenter.x + horizontal.movement.x + vertical.movement.x,
+      y: capsuleCenter.y + horizontal.movement.y + vertical.movement.y,
+      z: capsuleCenter.z + horizontal.movement.z + vertical.movement.z,
+    };
+    this.characterCollider.setTranslation(finalCenter);
     return {
       position: {
-        x: position.x + base.movement.x,
-        y: position.y + base.movement.y,
-        z: position.z + base.movement.z,
+        x: position.x + horizontal.movement.x + vertical.movement.x,
+        y: position.y + horizontal.movement.y + vertical.movement.y,
+        z: position.z + horizontal.movement.z + vertical.movement.z,
       },
-      grounded: base.grounded,
-      ceilingHit: base.ceilingHit,
+      grounded: vertical.grounded || horizontal.grounded,
+      ceilingHit: vertical.ceilingHit || horizontal.ceilingHit,
       horizontalBlocked,
       horizontalBlockNormal,
     };
