@@ -136,6 +136,7 @@ export class PlayerController {
 
   update(deltaSeconds: number): void {
     if (this.paused) return;
+    this.recoverFromBlockedPosition();
     const dt = Math.min(deltaSeconds, 0.05);
     const forward = Math.max(
       -1,
