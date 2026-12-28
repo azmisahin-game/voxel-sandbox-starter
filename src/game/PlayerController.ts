@@ -8,6 +8,9 @@ export class PlayerController {
   private readonly position = new THREE.Vector3();
   private readonly horizontalVelocity = new THREE.Vector2();
   private grounded = true;
+  private readonly lastSafePosition = new THREE.Vector3();
+  private stableGroundSeconds = 0;
+  private fallRecoveryEvent = false;
   private moveX = 0;
   private moveY = 0;
   private yaw = 0.4;
@@ -31,6 +34,7 @@ export class PlayerController {
     private readonly physics?: RapierCharacterPhysics,
   ) {
     this.position.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
+    this.lastSafePosition.copy(this.position);
     this.camera.rotation.order = 'YXZ';
     this.bindEvents();
     this.syncCamera();
@@ -133,6 +137,12 @@ export class PlayerController {
     const jumped = this.jumpEvent;
     this.jumpEvent = false;
     return jumped;
+  }
+
+  consumeFallRecoveryEvent(): boolean {
+    const recovered = this.fallRecoveryEvent;
+    this.fallRecoveryEvent = false;
+    return recovered;
   }
 
   setGlideHeld(held: boolean): void {
@@ -271,6 +281,13 @@ export class PlayerController {
       }
       this.grounded = this.position.y <= currentFloor + 0.04 && this.verticalVelocity <= 0;
     }
+    if (this.grounded && this.verticalVelocity <= 0) {
+      this.stableGroundSeconds += dt;
+      if (this.stableGroundSeconds >= 0.35) this.lastSafePosition.copy(this.position);
+    } else {
+      this.stableGroundSeconds = 0;
+    }
+    if (this.position.y < -8) this.recoverAfterFall();
     this.syncCamera();
   }
 
@@ -291,9 +308,27 @@ export class PlayerController {
     this.horizontalVelocity.set(0, 0);
     this.grounded = Math.abs(this.position.y - (this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT)) < 0.12
       || this.isBlocked(this.position.x, this.position.z, this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE);
+    this.stableGroundSeconds = 0;
+    if (this.grounded) this.lastSafePosition.copy(this.position);
     this.gliding = false;
     this.clampPitch();
     this.syncCamera();
+  }
+
+  private recoverAfterFall(): void {
+    const safe = this.lastSafePosition.clone();
+    if (this.isBlocked(safe.x, safe.z, safe.y - PLAYER_GROUND_OFFSET)) {
+      safe.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
+    }
+    this.position.copy(safe);
+    this.verticalVelocity = 0;
+    this.horizontalVelocity.set(0, 0);
+    this.grounded = true;
+    this.gliding = false;
+    this.moving = false;
+    this.jumpQueued = false;
+    this.stableGroundSeconds = 0;
+    this.fallRecoveryEvent = true;
   }
 
   private recoverFromBlockedPosition(): void {

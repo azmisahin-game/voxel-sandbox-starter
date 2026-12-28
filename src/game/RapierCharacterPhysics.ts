@@ -36,12 +36,12 @@ export class RapierCharacterPhysics {
     await initialization;
 
     const physicsWorld = new RAPIER.World({ x: 0, y: 0, z: 0 });
-    const characterController = physicsWorld.createCharacterController(0.02);
+    const characterController = physicsWorld.createCharacterController(0.035);
     characterController.setUp({ x: 0, y: 1, z: 0 });
     characterController.setSlideEnabled(true);
     characterController.setMaxSlopeClimbAngle(48 * Math.PI / 180);
     characterController.setMinSlopeSlideAngle(58 * Math.PI / 180);
-    characterController.enableAutostep(1.05, 0.22, false);
+    characterController.enableAutostep(1.05, 0.12, false);
     characterController.enableSnapToGround(0.28);
 
     const capsuleHalfHeight = Math.max(0.05, PLAYER_BODY_HEIGHT / 2 - PLAYER_COLLISION_RADIUS);

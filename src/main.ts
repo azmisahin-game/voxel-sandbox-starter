@@ -864,8 +864,21 @@ stageResizeObserver.observe(stage);
 resize();
 
 let previousTime=performance.now();
+let lastInteractionPreviewAt=0;
+const performanceOverlay = new URLSearchParams(window.location.search).get('debug')==='perf'
+  ? document.createElement('output') : null;
+if(performanceOverlay) {
+  performanceOverlay.setAttribute('aria-label','Performans ölçümü');
+  performanceOverlay.style.cssText='position:fixed;top:8px;left:8px;z-index:9999;padding:7px 10px;border-radius:8px;background:rgba(12,24,36,.78);color:#eff7ff;font:12px/1.5 ui-monospace,monospace;pointer-events:none;white-space:pre;';
+  document.body.appendChild(performanceOverlay);
+}
+let perfWindowStarted=performance.now();
+let perfFrames=0;
+let perfWorstFrame=0;
+let perfSlowFrames=0;
 renderer.setAnimationLoop(now=>{
-  const dt=Math.min((now-previousTime)/1000,0.05);previousTime=now;
+  const frameMilliseconds=now-previousTime;
+  const dt=Math.min(frameMilliseconds/1000,0.05);previousTime=now;
 
   const worldTime=Date.now();
   const cycle=(worldTime%360_000)/360_000*Math.PI*2;
@@ -899,7 +912,15 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
-    world.updateInteractionPreview(camera,selectedBlock,player.snapshot());
+    // Picking across the instanced world is CPU work; 10 Hz is enough for this visual preview.
+    if(now-lastInteractionPreviewAt>=100) {
+      world.updateInteractionPreview(camera,selectedBlock,player.snapshot());
+      lastInteractionPreviewAt=now;
+    }
+    if(player.consumeFallRecoveryEvent()) {
+      audio.play('collect');
+      message('Pırıltı seni güvenli bir yere geri getirdi. Eşyaların kaybolmadı.');
+    }
     if(player.consumeJumpEvent()) audio.play('jump');
     if(multiplayer.isApproved&&now-lastMovementSent>100) {
       multiplayer.sendMove(player.snapshot());lastMovementSent=now;
@@ -920,6 +941,21 @@ renderer.setAnimationLoop(now=>{
     avatar.model.updateAnimation(worldTime,avatar.isMoving,gliding);
   }
   renderer.render(scene,camera);
+  if(performanceOverlay) {
+    perfFrames+=1;
+    perfWorstFrame=Math.max(perfWorstFrame,frameMilliseconds);
+    if(frameMilliseconds>28) perfSlowFrames+=1;
+    if(now-perfWindowStarted>=1000) {
+      const fps=Math.round(perfFrames*1000/(now-perfWindowStarted));
+      performanceOverlay.textContent=`${fps} FPS · en yavaş ${perfWorstFrame.toFixed(1)} ms
+Yavaş kare: ${perfSlowFrames} · çizim çağrısı: ${renderer.info.render.calls}
+Üçgen: ${renderer.info.render.triangles.toLocaleString('tr-TR')} · geometri: ${renderer.info.memory.geometries}`;
+      perfWindowStarted=now;
+      perfFrames=0;
+      perfWorstFrame=0;
+      perfSlowFrames=0;
+    }
+  }
 });
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault();installPrompt=event as BeforeInstallPromptEvent;
