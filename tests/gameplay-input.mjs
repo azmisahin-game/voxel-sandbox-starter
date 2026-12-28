@@ -11,13 +11,17 @@ for (let i = 0; i < 60; i++) {
 }
 if (!ready) { server.kill(); throw new Error('Vite server did not become ready'); }
 
-async function save(page) {
+async function exportWorld(page) {
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-world').click();
   const download = await downloadPromise;
   const path = await download.path();
   if (!path) throw new Error('World export did not produce a file');
-  return (JSON.parse(await readFile(path, 'utf8'))).player;
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+
+async function save(page) {
+  return (await exportWorld(page)).player;
 }
 
 try {
@@ -40,6 +44,49 @@ try {
     const jumped = await save(page);
     if (jumped.y < moved.y + 0.15) throw new Error('Space did not make the player jump');
     console.log('PASS desktop jump');
+
+    const worldSnapshot = await exportWorld(page);
+    const surfaceAt = (x, z) => Math.max(...worldSnapshot.blocks
+      .filter(block => block.x === x && block.z === z && ['grass', 'sand', 'snow'].includes(block.type))
+      .map(block => block.y));
+    const hasPlayerOverlap = state => {
+      const feet = state.y - 1.65;
+      return worldSnapshot.blocks.some(block =>
+        Math.abs(state.x - block.x) < 0.88 &&
+        Math.abs(state.z - block.z) < 0.88 &&
+        block.y + 0.5 > feet &&
+        block.y - 0.5 < feet + 2.3);
+    };
+    const embeddedSnapshot = structuredClone(worldSnapshot);
+    embeddedSnapshot.player = { x: -7, y: surfaceAt(-7, 3) + 2.15, z: 3, yaw: 0.4, pitch: -0.18 };
+    await page.locator('#import-file').setInputFiles({
+      name: 'inside-tree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(embeddedSnapshot)),
+    });
+    await page.waitForTimeout(250);
+    const recovered = await exportWorld(page);
+    if (Math.hypot(recovered.player.x + 7, recovered.player.z - 3) < 0.5 || hasPlayerOverlap(recovered.player)) {
+      throw new Error('Loading a player inside the tree did not relocate them to a clear position');
+    }
+    console.log('PASS embedded saved player is moved to clear ground');
+
+    const approachSnapshot = structuredClone(worldSnapshot);
+    const startX = -10;
+    approachSnapshot.player = { x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3, yaw: -Math.PI / 2, pitch: 0 };
+    await page.locator('#import-file').setInputFiles({
+      name: 'tree-approach.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(approachSnapshot)),
+    });
+    await page.waitForTimeout(180);
+    await page.keyboard.down('w');
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(550);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(950);
+    await page.keyboard.up('w');
+    const treeApproach = await exportWorld(page);
+    if (hasPlayerOverlap(treeApproach.player) || treeApproach.player.x <= startX + 0.1 || treeApproach.player.x >= -8) {
+      throw new Error('Jumping towards the tree allowed the player to enter solid blocks: ' + JSON.stringify(treeApproach.player));
+    }
+    console.log('PASS desktop jump and movement stay outside solid tree blocks');
     if (errors.length) throw new Error('Desktop browser errors: ' + errors.join(' | '));
   } finally { await desktop.close(); }
 
