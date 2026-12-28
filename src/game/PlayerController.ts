@@ -20,6 +20,8 @@ export class PlayerController {
   private fallRecoveryEvent = false;
   private bumpEvent: PlayerBumpEvent | null = null;
   private wasHorizontallyBlocked = false;
+  private readonly horizontalContactNormal = new THREE.Vector2();
+  private hasHorizontalContact = false;
   private moveX = 0;
   private moveY = 0;
   private yaw = 0.4;
@@ -131,6 +133,8 @@ export class PlayerController {
       this.glideHeld = false;
       this.moving = false;
       this.wasHorizontallyBlocked = false;
+      this.hasHorizontalContact = false;
+      this.horizontalContactNormal.set(0, 0);
       this.bumpEvent = null;
     }
   }
@@ -215,8 +219,19 @@ export class PlayerController {
 
     if (this.physics) {
       const response = this.moving ? 13 : 19;
-      const targetVelocityX = desiredMoveX / dt;
-      const targetVelocityZ = desiredMoveZ / dt;
+      let targetVelocityX = desiredMoveX / dt;
+      let targetVelocityZ = desiredMoveZ / dt;
+      if (this.hasHorizontalContact) {
+        const requestedIntoContact = targetVelocityX * this.horizontalContactNormal.x
+          + targetVelocityZ * this.horizontalContactNormal.y;
+        if (travelLength <= 0.01 || requestedIntoContact < -0.15) {
+          this.hasHorizontalContact = false;
+          this.horizontalContactNormal.set(0, 0);
+        } else if (requestedIntoContact > 0) {
+          targetVelocityX -= this.horizontalContactNormal.x * requestedIntoContact;
+          targetVelocityZ -= this.horizontalContactNormal.y * requestedIntoContact;
+        }
+      }
       this.horizontalVelocity.x = THREE.MathUtils.damp(this.horizontalVelocity.x, targetVelocityX, response, dt);
       this.horizontalVelocity.y = THREE.MathUtils.damp(this.horizontalVelocity.y, targetVelocityZ, response, dt);
       desiredMoveX = this.horizontalVelocity.x * dt;
@@ -274,21 +289,11 @@ export class PlayerController {
       const actualMoveX = result.position.x - previousX;
       const actualMoveZ = result.position.z - previousZ;
       this.moving = Math.hypot(actualMoveX, actualMoveZ) > 0.002;
-      if (result.horizontalBlocked && attemptedHorizontal > 0.001) {
-        // Do not keep accumulating speed into a wall. Remove only the velocity
-        // component rejected by the character controller, preserving wall sliding.
-        const rejectedX = desiredMoveX - actualMoveX;
-        const rejectedZ = desiredMoveZ - actualMoveZ;
-        const rejectedLength = Math.hypot(rejectedX, rejectedZ);
-        if (rejectedLength > 0.001) {
-          const normalX = rejectedX / rejectedLength;
-          const normalZ = rejectedZ / rejectedLength;
-          const intoSurface = this.horizontalVelocity.x * normalX + this.horizontalVelocity.y * normalZ;
-          if (intoSurface > 0) {
-            this.horizontalVelocity.x -= normalX * intoSurface;
-            this.horizontalVelocity.y -= normalZ * intoSurface;
-          }
-        }
+      if (result.horizontalBlocked && result.horizontalBlockNormal && attemptedHorizontal > 0.001) {
+        this.horizontalContactNormal.set(result.horizontalBlockNormal.x, result.horizontalBlockNormal.z);
+        this.hasHorizontalContact = true;
+        const intoSurface = this.horizontalVelocity.dot(this.horizontalContactNormal);
+        if (intoSurface > 0) this.horizontalVelocity.addScaledVector(this.horizontalContactNormal, -intoSurface);
       }
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;
@@ -353,6 +358,8 @@ export class PlayerController {
     this.verticalVelocity = 0;
     this.horizontalVelocity.set(0, 0);
     this.wasHorizontallyBlocked = false;
+    this.hasHorizontalContact = false;
+    this.horizontalContactNormal.set(0, 0);
     this.bumpEvent = null;
     this.grounded = Math.abs(this.position.y - (this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT)) < 0.12
       || this.isBlocked(this.position.x, this.position.z, this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE);

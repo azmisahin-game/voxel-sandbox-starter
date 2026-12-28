@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlayerController } from '../src/game/PlayerController';
 import type { BlockRecord } from '../src/game/worldData';
 import { RapierCharacterPhysics } from '../src/game/RapierCharacterPhysics';
 
@@ -15,6 +17,7 @@ describe('Rapier character physics', () => {
   afterEach(() => {
     physics?.dispose();
     physics = null;
+    vi.unstubAllGlobals();
   });
 
   it('merges adjacent equal-height voxel columns into a small collider set', async () => {
@@ -80,6 +83,66 @@ describe('Rapier character physics', () => {
     expect(result.horizontalBlocked).toBe(false);
     expect(result.position.x).toBeGreaterThan(0.65);
     expect(result.position.y).toBeGreaterThan(2.8);
+  });
+
+  it('keeps the camera and player still after walking into one wall on an otherwise empty platform', async () => {
+    const fakeWindow = new EventTarget();
+    const fakeDocument = Object.assign(new EventTarget(), { pointerLockElement: null, hidden: false });
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', fakeDocument);
+
+    const platform: BlockRecord[] = [];
+    for (let x = -3; x <= 3; x += 1) {
+      for (let z = -3; z <= 3; z += 1) platform.push({ x, y: 0, z, type: 'grass' });
+    }
+    // A single two-block-high wall is the only obstacle in this test world.
+    platform.push(
+      { x: -1, y: 1, z: -1, type: 'stone' },
+      { x: -1, y: 2, z: -1, type: 'stone' },
+      { x: 0, y: 1, z: -1, type: 'stone' },
+      { x: 0, y: 2, z: -1, type: 'stone' },
+      { x: 1, y: 1, z: -1, type: 'stone' },
+      { x: 1, y: 2, z: -1, type: 'stone' },
+    );
+    physics = await RapierCharacterPhysics.create(platform, () => 0);
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(
+      camera,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+      () => false,
+      physics,
+    );
+    player.restore({ x: 0, y: 2.15, z: 1, yaw: 0, pitch: 0 });
+    player.setJoystick(0, 1);
+
+    for (let frame = 0; frame < 120; frame += 1) player.update(1 / 60);
+    const settledPosition = player.snapshot();
+    const settledCamera = camera.position.clone();
+
+    let largestPlayerStep = 0;
+    let largestCameraStep = 0;
+    for (let frame = 0; frame < 60; frame += 1) {
+      const previousPosition = player.snapshot();
+      const previousCamera = camera.position.clone();
+      player.update(1 / 60);
+      const currentPosition = player.snapshot();
+      largestPlayerStep = Math.max(largestPlayerStep, Math.hypot(
+        currentPosition.x - previousPosition.x,
+        currentPosition.y - previousPosition.y,
+        currentPosition.z - previousPosition.z,
+      ));
+      largestCameraStep = Math.max(largestCameraStep, camera.position.distanceTo(previousCamera));
+    }
+    const finalPosition = player.snapshot();
+
+    expect(settledPosition.z).toBeLessThan(0.1);
+    expect(Math.abs(finalPosition.z - settledPosition.z)).toBeLessThan(0.002);
+    expect(Math.abs(finalPosition.x - settledPosition.x)).toBeLessThan(0.002);
+    expect(largestPlayerStep).toBeLessThan(0.002);
+    expect(largestCameraStep).toBeLessThan(0.002);
+    expect(camera.position.distanceTo(settledCamera)).toBeLessThan(0.002);
+    expect(player.isMoving).toBe(false);
   });
 
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {

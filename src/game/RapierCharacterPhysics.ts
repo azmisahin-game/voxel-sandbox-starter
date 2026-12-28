@@ -13,6 +13,7 @@ export interface CharacterMoveResult {
   grounded: boolean;
   ceilingHit: boolean;
   horizontalBlocked: boolean;
+  horizontalBlockNormal: { x: number; z: number } | null;
 }
 export interface CollisionChangeSet {
   reset: boolean;
@@ -85,6 +86,13 @@ export class RapierCharacterPhysics {
     const base = moveOnce(capsuleCenter, desired);
     const wantedHorizontal = Math.hypot(desired.x, desired.z);
     const movedHorizontal = Math.hypot(base.movement.x, base.movement.z);
+    const rejectedX = desired.x - base.movement.x;
+    const rejectedZ = desired.z - base.movement.z;
+    const rejectedHorizontal = Math.hypot(rejectedX, rejectedZ);
+    const horizontalBlocked = wantedHorizontal > 0.001 && rejectedHorizontal > 0.002;
+    const horizontalBlockNormal = horizontalBlocked
+      ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
+      : null;
     const blockedByObstacle = wantedHorizontal > 0.04 && movedHorizontal < wantedHorizontal - 0.025;
 
     // Native autostep is kept enabled, but on grounded movement we also use a
@@ -123,7 +131,7 @@ export class RapierCharacterPhysics {
                 y: capsuleCenter.y + finalPosition.y - position.y,
                 z: capsuleCenter.z + finalPosition.z - position.z,
               });
-              return { position: finalPosition, grounded: true, ceilingHit: false, horizontalBlocked: false };
+              return { position: finalPosition, grounded: true, ceilingHit: false, horizontalBlocked: false, horizontalBlockNormal: null };
             }
           }
         }
@@ -143,7 +151,8 @@ export class RapierCharacterPhysics {
       },
       grounded: base.grounded,
       ceilingHit: base.ceilingHit,
-      horizontalBlocked: blockedByObstacle,
+      horizontalBlocked,
+      horizontalBlockNormal,
     };
   }
 
