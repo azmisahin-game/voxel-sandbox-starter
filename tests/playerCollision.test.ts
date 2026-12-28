@@ -42,7 +42,7 @@ describe('player block collision',()=>{
     expect(world.isPlayerBlocked(x,z,playerY-PLAYER_GROUND_OFFSET)).toBe(false);
   });
 
-  it('detects blocks when the player overlaps the edge of a block cell',()=>
+  it('detects blocks when the player overlaps the edge of a block cell',()=>{
     world=new BlockWorld(new THREE.Scene());
     const x=18;
     const z=18;
