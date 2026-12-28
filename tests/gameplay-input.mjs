@@ -2,7 +2,7 @@ import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 
 const baseURL = 'http://127.0.0.1:4174';
-const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4174', '--strictPort'], { stdio: 'inherit' });
+const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4174', '--strictPort', '--bypass-lock'], { stdio: 'inherit' });
 let ready = false;
 for (let i = 0; i < 60; i++) {
   try { const response = await fetch(baseURL); if (response.ok) { ready = true; break; } } catch {}
