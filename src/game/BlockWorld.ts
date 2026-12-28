@@ -230,7 +230,7 @@ export class BlockWorld {
         if(z+PLAYER_COLLISION_RADIUS<=blockZ-0.5||z-PLAYER_COLLISION_RADIUS>=blockZ+0.5) continue;
         for(let blockY=minY;blockY<=maxY;blockY++) {
           const block=this.blocks.get(blockKey(blockX,blockY,blockZ));
-          if(!block) continue;
+          if(!block||block.type==='leaves') continue;
           if(blockY+0.5>feetY && blockY-0.5<feetY+PLAYER_BODY_HEIGHT) return true;
         }
       }

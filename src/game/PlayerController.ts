@@ -151,7 +151,6 @@ export class PlayerController {
 
   update(deltaSeconds: number): void {
     if (this.paused) return;
-    this.recoverFromBlockedPosition();
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
     if (dt <= 0) return;
 

@@ -40,6 +40,34 @@ describe('Rapier character physics', () => {
     expect(result.position.y).toBeCloseTo(2.15, 1);
   });
 
+  it('lets the player pass through leaves but keeps wooden trunks solid', async () => {
+    const leaves = [
+      ...makeFloor(),
+      { x: 1, y: 1, z: 0, type: 'leaves' as const },
+      { x: 1, y: 2, z: 0, type: 'leaves' as const },
+    ];
+    physics = await RapierCharacterPhysics.create(leaves, () => 0);
+    const throughCanopy = physics.move(
+      { x: 0, y: 2.15, z: 0 },
+      { x: 1, y: -0.03, z: 0 },
+      true,
+    );
+    expect(throughCanopy.position.x).toBeGreaterThan(0.65);
+
+    physics.dispose();
+    physics = await RapierCharacterPhysics.create([
+      ...makeFloor(),
+      { x: 1, y: 1, z: 0, type: 'wood' },
+      { x: 1, y: 2, z: 0, type: 'wood' },
+    ], () => 0);
+    const atTrunk = physics.move(
+      { x: 0, y: 2.15, z: 0 },
+      { x: 1, y: -0.03, z: 0 },
+      true,
+    );
+    expect(atTrunk.position.x).toBeLessThan(0.3);
+  });
+
   it('steps onto a single block from the ground without snagging on its edge', async () => {
     const blocks = makeFloor();
     blocks.push({ x: 1, y: 1, z: 0, type: 'stone' });

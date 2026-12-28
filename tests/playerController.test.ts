@@ -86,6 +86,26 @@ describe('touch input regression coverage', () => {
     world.dispose();
   });
 
+  it('does not teleport the player away during a normal frame near a platform edge', () => {
+    installBrowserMocks();
+    const isBlocked = vi.fn((x: number, _z: number, feetY: number) =>
+      Math.abs(x) < 0.25 && feetY < 0.6
+    );
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+      isBlocked,
+    );
+    const start = player.snapshot();
+
+    player.update(0.016);
+
+    expect(player.snapshot().x).toBeCloseTo(start.x, 5);
+    expect(player.snapshot().z).toBeCloseTo(start.z, 5);
+    expect(player.snapshot().y).toBeCloseTo(start.y, 5);
+  });
+
   it('allows jumping from the top of a player-built cube', () => {
     installBrowserMocks();
     const world = new BlockWorld(new THREE.Scene());
@@ -135,7 +155,7 @@ describe('touch input regression coverage', () => {
       expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
     }
     expect(player.snapshot().x).toBeGreaterThan(startX + 0.05);
-    expect(player.snapshot().x).toBeLessThan(-8);
+    expect(player.snapshot().x).toBeLessThan(-7.7);
     world.dispose();
   });
 

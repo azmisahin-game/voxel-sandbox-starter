@@ -202,6 +202,8 @@ export class RapierCharacterPhysics {
     // are greedily merged into one rectangular cuboid collider.
     const levelsByColumn = new Map<string, number[]>();
     for (const block of blocks) {
+      // Tree canopies are visual cover, not solid walls. Keep the trunk collidable.
+      if (block.type === 'leaves') continue;
       const column = columnKey(block.x, block.z);
       let levels = levelsByColumn.get(column);
       if (!levels) {
