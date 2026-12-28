@@ -89,7 +89,11 @@ export class RapierCharacterPhysics {
     // receives a false contact normal while standing on a perfectly flat floor.
     const horizontalDelta = { x: desired.x, y: 0, z: desired.z };
     let horizontal: ReturnType<typeof moveOnce>;
-    let vertical: ReturnType<typeof moveOnce>;
+    let vertical: ReturnType<typeof moveOnce> = {
+      movement: { x: 0, y: 0, z: 0 },
+      grounded: false,
+      ceilingHit: false,
+    };
     if (desired.y > 0.001) {
       // On a jump, rise first so a low obstacle does not block the take-off.
       vertical = moveOnce(capsuleCenter, { x: 0, y: desired.y, z: 0 });
