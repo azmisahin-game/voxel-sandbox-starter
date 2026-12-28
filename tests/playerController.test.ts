@@ -86,6 +86,27 @@ describe('touch input regression coverage', () => {
     world.dispose();
   });
 
+  it('allows jumping from the top of a player-built cube', () => {
+    installBrowserMocks();
+    const world = new BlockWorld(new THREE.Scene());
+    const ground = world.surfaceHeight(0, 0);
+    const platform = { x: 0, y: ground + 2, z: 0, type: 'stone' as const };
+    world.applyRemoteBlockEdit('place', platform);
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      (x, z) => world.surfaceHeight(x, z),
+      (x, z, feetY) => world.isPlayerBlocked(x, z, feetY),
+    );
+    const startY = platform.y + 0.5 + PLAYER_GROUND_OFFSET;
+    player.restore({ x: 0, y: startY, z: 0, yaw: 0, pitch: 0 });
+    player.requestJump();
+    player.update(0.02);
+
+    expect(player.snapshot().y).toBeGreaterThan(startY + 0.05);
+    world.dispose();
+  });
+
   it('keeps the player outside a real tree canopy while jumping towards it', () => {
     installBrowserMocks();
     const world = new BlockWorld(new THREE.Scene());
