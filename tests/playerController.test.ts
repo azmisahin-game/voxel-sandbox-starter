@@ -58,16 +58,18 @@ describe('touch input regression coverage', () => {
     expect(camera.position.distanceTo(released)).toBe(0);
   });
 
-  it('stops a jump at the underside of a solid overhead block', () => {
+  it('stops a jump at the underside of a real overhead world block', () => {
     installBrowserMocks();
-    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    const world = new BlockWorld(new THREE.Scene());
     const camera = new THREE.PerspectiveCamera();
-    const ceilingBottom = 3.5;
+    const ground = world.surfaceHeight(0, 0);
+    world.applyRemoteBlockEdit('place', { x: 0, y: ground + 4, z: 0, type: 'stone' });
+    const ceilingBottom = ground + 3.5;
     const player = new PlayerController(
       camera,
-      canvas,
-      () => 0,
-      (_x, _z, feetY) => feetY + PLAYER_BODY_HEIGHT > ceilingBottom,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      (x, z) => world.surfaceHeight(x, z),
+      (x, z, feetY) => world.isPlayerBlocked(x, z, feetY),
     );
     player.requestJump();
 
@@ -75,10 +77,13 @@ describe('touch input regression coverage', () => {
     for (let frame = 0; frame < 20; frame += 1) {
       player.update(0.02);
       highestY = Math.max(highestY, player.snapshot().y);
+      const state = player.snapshot();
+      expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
     }
 
     expect(highestY).toBeLessThanOrEqual(ceilingBottom + PLAYER_GROUND_OFFSET - PLAYER_BODY_HEIGHT + 0.02);
-    expect(highestY).toBeGreaterThan(2.7);
+    expect(highestY).toBeGreaterThan(ground + 2.7);
+    world.dispose();
   });
 
   it('keeps the player outside a real tree canopy while jumping towards it', () => {
