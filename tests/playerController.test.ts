@@ -184,14 +184,14 @@ describe('touch input regression coverage', () => {
     }));
     expect(camera.position.distanceTo(stable)).toBe(0);
   });
-  it('returns the player to the last safe ground after falling below the island', () => {
+  it('recovers a saved player whose position is below the island', () => {
     installBrowserMocks();
     const player = new PlayerController(
       new THREE.PerspectiveCamera(),
       new EventTarget() as unknown as HTMLCanvasElement,
       x => x > 0 ? -20 : 0,
     );
-    player.restore({ x: 1, y: -7.9, z: 0, yaw: 0.4, pitch: -0.18 });
+    player.restore({ x: 1, y: -9, z: 0, yaw: 0.4, pitch: -0.18 });
     player.update(0.05);
     expect(player.snapshot().x).toBe(0);
     expect(player.snapshot().y).toBeCloseTo(2.15, 2);

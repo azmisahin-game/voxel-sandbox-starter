@@ -310,6 +310,7 @@ export class PlayerController {
       || this.isBlocked(this.position.x, this.position.z, this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE);
     this.stableGroundSeconds = 0;
     if (this.grounded) this.lastSafePosition.copy(this.position);
+    if (this.position.y < -8) this.recoverAfterFall();
     this.gliding = false;
     this.clampPitch();
     this.syncCamera();
