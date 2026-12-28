@@ -193,18 +193,26 @@ export class PlayerController {
       const oldGround = this.surfaceHeight(this.position.x, this.position.z);
       const maxStep = jumpStarted ? 2.1 : 1.1;
 
-      const nextX = THREE.MathUtils.clamp(this.position.x + dx, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
-      const xGround = this.surfaceHeight(nextX, this.position.z);
       const playerFeet = this.position.y - PLAYER_GROUND_OFFSET;
-      const xFeet = terrainStepMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
-      if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, xFeet)) {
+      const substepCount = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.045));
+      const stepX = dx / substepCount;
+      const stepZ = dz / substepCount;
+
+      // Sweep the player's footprint in small increments. Rejecting a whole frame's
+      // movement when only its final point clips a block leaves a visible gap at walls.
+      for (let step = 0; step < substepCount; step += 1) {
+        const nextX = THREE.MathUtils.clamp(this.position.x + stepX, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
+        const xGround = this.surfaceHeight(nextX, this.position.z);
+        const xFeet = terrainStepMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+        if (Math.abs(xGround - oldGround) > maxStep || this.isBlocked(nextX, this.position.z, xFeet)) break;
         this.position.x = nextX;
       }
 
-      const nextZ = THREE.MathUtils.clamp(this.position.z + dz, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
-      const zGround = this.surfaceHeight(this.position.x, nextZ);
-      const zFeet = terrainStepMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
-      if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, zFeet)) {
+      for (let step = 0; step < substepCount; step += 1) {
+        const nextZ = THREE.MathUtils.clamp(this.position.z + stepZ, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
+        const zGround = this.surfaceHeight(this.position.x, nextZ);
+        const zFeet = terrainStepMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+        if (Math.abs(zGround - oldGround) > maxStep || this.isBlocked(this.position.x, nextZ, zFeet)) break;
         this.position.z = nextZ;
       }
     }
