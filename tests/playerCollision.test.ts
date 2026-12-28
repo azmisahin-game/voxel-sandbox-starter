@@ -26,12 +26,13 @@ describe('player block collision',()=>{
     expect(world.isPlayerBlocked(x,z,feetY)).toBe(false);
   });
 
-  it('treats the trunk and canopy of the fixed meadow tree as solid player obstacles',()=>{
+  it('keeps the trunk solid while allowing the soft canopy to be crossed',()=>{
     world=new BlockWorld(new THREE.Scene());
     const x=-7;
     const z=3;
     const feetY=world.surfaceHeight(x,z)+0.5;
     expect(world.isPlayerBlocked(x,z,feetY)).toBe(true);
+    expect(world.isPlayerBlocked(x,z,feetY+2.8)).toBe(false);
   });
 
   it('uses the shared player ground offset when checking saved positions',()=>{

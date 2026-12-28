@@ -5,6 +5,19 @@ import { biomeAt, hash2D, terrainHeight, WORLD_RADIUS } from './terrain';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
 import { PHYSICS_COLLISION_CHUNK_SIZE, collisionChunkStart } from './collisionChunks';
 
+type TreeMotion = {
+  x: number;
+  y: number;
+  z: number;
+  angleX: number;
+  angleZ: number;
+  velocityX: number;
+  velocityZ: number;
+  lastImpactAt: number;
+  active: boolean;
+};
+type TreeInstanceRef = { mesh: THREE.InstancedMesh; index: number; block: BlockRecord };
+
 export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
   private readonly meshes:THREE.InstancedMesh[] = [];
@@ -21,6 +34,9 @@ export class BlockWorld {
   private collisionRevisionValue = 0;
   private collisionResetRequired = true;
   private readonly changedCollisionColumns = new Set<string>();
+  private readonly treeMotions = new Map<string, TreeMotion>();
+  private readonly treeRootByBlockKey = new Map<string, string>();
+  private readonly treeInstancesByRoot = new Map<string, TreeInstanceRef[]>();
 
   get collisionRevision(): number { return this.collisionRevisionValue; }
 
@@ -112,6 +128,7 @@ export class BlockWorld {
 
   generate(seed:number):void {
     this.seed=Math.trunc(seed); this.blocks.clear();
+    this.treeMotions.clear(); this.treeRootByBlockKey.clear(); this.treeInstancesByRoot.clear();
     this.collisionResetRequired=true; this.changedCollisionColumns.clear(); this.collisionRevisionValue+=1;
     for(let x=-WORLD_RADIUS;x<=WORLD_RADIUS;x++) for(let z=-WORLD_RADIUS;z<=WORLD_RADIUS;z++) {
       const top=terrainHeight(x,z,this.seed);
@@ -137,12 +154,66 @@ export class BlockWorld {
   }
 
   private createTree(x:number,y:number,z:number):void {
-    for(let i=0;i<4;i++) this.add({x,y:y+i,z,type:'wood'});
+    const treeBlocks:BlockRecord[]=[];
+    for(let i=0;i<4;i++) treeBlocks.push({x,y:y+i,z,type:'wood'});
     for(let dx=-2;dx<=2;dx++) for(let dz=-2;dz<=2;dz++) for(let dy=1;dy<=3;dy++) {
       if(Math.abs(dx)+Math.abs(dz)+(dy===3?1:0)>4) continue;
       if(dx===0&&dz===0&&dy<3) continue;
-      this.add({x:x+dx,y:y+dy,z:z+dz,type:'leaves'});
+      treeBlocks.push({x:x+dx,y:y+dy,z:z+dz,type:'leaves'});
     }
+    this.registerTree(x,y,z,treeBlocks);
+    for(const block of treeBlocks) this.add(block);
+  }
+
+  private registerTree(x:number,y:number,z:number,blocks:BlockRecord[]):void {
+    const rootKey=blockKey(x,y,z);
+    this.treeMotions.set(rootKey,{x,y,z,angleX:0,angleZ:0,velocityX:0,velocityZ:0,lastImpactAt:Number.NEGATIVE_INFINITY,active:false});
+    for(const block of blocks) this.treeRootByBlockKey.set(blockKey(block.x,block.y,block.z),rootKey);
+  }
+
+  /** Reconstructs generated tree groups after loading a saved or shared world. */
+  private rebuildTreeMetadata(records:BlockRecord[]):void {
+    this.treeMotions.clear();
+    this.treeRootByBlockKey.clear();
+    this.treeInstancesByRoot.clear();
+    const woodColumns=new Map<string,{x:number;z:number;levels:number[]}>();
+    const recordByKey=new Map(records.map(block=>[blockKey(block.x,block.y,block.z),block]));
+    for(const block of records) {
+      if(block.type!=='wood') continue;
+      const key=block.x+','+block.z;
+      let column=woodColumns.get(key);
+      if(!column) { column={x:block.x,z:block.z,levels:[]}; woodColumns.set(key,column); }
+      column.levels.push(block.y);
+    }
+    const roots:Array<{x:number;y:number;z:number;blocks:BlockRecord[]}> = [];
+    for(const column of woodColumns.values()) {
+      const levels=[...new Set(column.levels)].sort((a,b)=>a-b);
+      let run:number[]=[];
+      const finishRun=()=>{
+        if(run.length>=3) {
+          const blocks=run.map(level=>recordByKey.get(blockKey(column.x,level,column.z))).filter((block):block is BlockRecord=>Boolean(block));
+          roots.push({x:column.x,y:run[0]!,z:column.z,blocks});
+        }
+        run=[];
+      };
+      for(const level of levels) {
+        if(run.length>0&&level!==run[run.length-1]!+1) finishRun();
+        run.push(level);
+      }
+      finishRun();
+    }
+    for(const block of records) {
+      if(block.type!=='leaves') continue;
+      let best:{root:typeof roots[number];distance:number}|null=null;
+      for(const root of roots) {
+        const dx=Math.abs(block.x-root.x); const dz=Math.abs(block.z-root.z);
+        if(dx>2||dz>2||block.y<root.y+1||block.y>root.y+3) continue;
+        const distance=dx*dx+dz*dz;
+        if(!best||distance<best.distance) best={root,distance};
+      }
+      best?.root.blocks.push(block);
+    }
+    for(const root of roots) this.registerTree(root.x,root.y,root.z,root.blocks);
   }
 
   private createCrystalSanctuary(x:number,z:number):void {
@@ -179,6 +250,11 @@ export class BlockWorld {
   private rebuildMeshes(onlyTypes?:BlockType[]):void {
     const types=onlyTypes??BLOCK_TYPES.map((block)=>block.id);
     for(const type of types) {
+      for(const [rootKey,refs] of this.treeInstancesByRoot) {
+        const retained=refs.filter(ref=>this.meshTypes.get(ref.mesh)!==type);
+        if(retained.length===0) this.treeInstancesByRoot.delete(rootKey);
+        else if(retained.length!==refs.length) this.treeInstancesByRoot.set(rootKey,retained);
+      }
       for(let index=this.meshes.length-1;index>=0;index--) {
         const old=this.meshes[index]!;
         if(this.meshTypes.get(old)!==type) continue;
@@ -200,7 +276,14 @@ export class BlockWorld {
       records.forEach((block,index)=>{
         matrix.makeTranslation(block.x,block.y,block.z);
         mesh.setMatrixAt(index,matrix);
-        keys.push(blockKey(block.x,block.y,block.z));
+        const key=blockKey(block.x,block.y,block.z);
+        keys.push(key);
+        const rootKey=this.treeRootByBlockKey.get(key);
+        if(rootKey) {
+          const refs=this.treeInstancesByRoot.get(rootKey)??[];
+          refs.push({mesh,index,block});
+          this.treeInstancesByRoot.set(rootKey,refs);
+        }
       });
       mesh.instanceMatrix.needsUpdate=true;
       mesh.computeBoundingSphere();
@@ -356,10 +439,62 @@ export class BlockWorld {
     this.changedCollisionColumns.clear();
     this.collisionRevisionValue+=1;
     for(const block of records) this.add({...block});
+    this.rebuildTreeMetadata(records);
     this.rebuildMeshes();
   }
 
-  update(timeMs:number):void {
+  /** A trunk impact gives its own tree a small, damped physical-looking sway. */
+  reactToTreeImpact(playerX:number,playerZ:number,directionX:number,directionZ:number,timeMs:number):boolean {
+    const directionLength=Math.hypot(directionX,directionZ);
+    if(directionLength<0.001) return false;
+    const dxDirection=directionX/directionLength;
+    const dzDirection=directionZ/directionLength;
+    let nearest:TreeMotion|undefined;
+    let nearestDistance=Infinity;
+    for(const tree of this.treeMotions.values()) {
+      const dx=tree.x-playerX; const dz=tree.z-playerZ;
+      const distance=Math.hypot(dx,dz);
+      if(distance>1.42||distance<0.05) continue;
+      const facing=(dx*dxDirection+dz*dzDirection)/distance;
+      if(facing<0.38||distance>=nearestDistance) continue;
+      nearest=tree;
+      nearestDistance=distance;
+    }
+    if(!nearest||timeMs-nearest.lastImpactAt<260) return false;
+    nearest.lastImpactAt=timeMs;
+    nearest.velocityX+=dzDirection*0.92;
+    nearest.velocityZ-=dxDirection*0.92;
+    return true;
+  }
+
+  update(timeMs:number,deltaSeconds=1/60):void {
+    const dt=Math.min(Math.max(deltaSeconds,0),0.05);
+    const changedMeshes=new Set<THREE.InstancedMesh>();
+    for(const [rootKey,tree] of this.treeMotions) {
+      const wasActive=tree.active;
+      tree.velocityX+=(-tree.angleX*38-tree.velocityX*8.5)*dt;
+      tree.velocityZ+=(-tree.angleZ*38-tree.velocityZ*8.5)*dt;
+      tree.angleX+=tree.velocityX*dt;
+      tree.angleZ+=tree.velocityZ*dt;
+      tree.active=Math.abs(tree.angleX)+Math.abs(tree.angleZ)+Math.abs(tree.velocityX)+Math.abs(tree.velocityZ)>0.0006;
+      if(!wasActive&&!tree.active) continue;
+      const refs=this.treeInstancesByRoot.get(rootKey);
+      if(!refs?.length) continue;
+      const rotation=new THREE.Euler(tree.angleX,0,tree.angleZ);
+      const quaternion=new THREE.Quaternion().setFromEuler(rotation);
+      const local=new THREE.Vector3();
+      const worldPosition=new THREE.Vector3();
+      const matrix=new THREE.Matrix4();
+      const scale=new THREE.Vector3(1,1,1);
+      for(const ref of refs) {
+        local.set(ref.block.x-tree.x,ref.block.y-tree.y,ref.block.z-tree.z).applyQuaternion(quaternion);
+        worldPosition.set(tree.x+local.x,tree.y+local.y,tree.z+local.z);
+        matrix.compose(worldPosition,quaternion,scale);
+        ref.mesh.setMatrixAt(ref.index,matrix);
+        changedMeshes.add(ref.mesh);
+      }
+    }
+    for(const mesh of changedMeshes) mesh.instanceMatrix.needsUpdate=true;
     this.water.position.y=-0.43+Math.sin(timeMs*0.00055)*0.018;
     this.water.material.opacity=0.79+Math.sin(timeMs*0.00032)*0.035;
   }

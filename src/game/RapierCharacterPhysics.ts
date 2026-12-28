@@ -12,6 +12,7 @@ export interface CharacterMoveResult {
   position: CharacterPosition;
   grounded: boolean;
   ceilingHit: boolean;
+  horizontalBlocked: boolean;
 }
 export interface CollisionChangeSet {
   reset: boolean;
@@ -122,7 +123,7 @@ export class RapierCharacterPhysics {
                 y: capsuleCenter.y + finalPosition.y - position.y,
                 z: capsuleCenter.z + finalPosition.z - position.z,
               });
-              return { position: finalPosition, grounded: true, ceilingHit: false };
+              return { position: finalPosition, grounded: true, ceilingHit: false, horizontalBlocked: false };
             }
           }
         }
@@ -142,6 +143,7 @@ export class RapierCharacterPhysics {
       },
       grounded: base.grounded,
       ceilingHit: base.ceilingHit,
+      horizontalBlocked: blockedByObstacle,
     };
   }
 

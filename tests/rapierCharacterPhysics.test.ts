@@ -36,6 +36,7 @@ describe('Rapier character physics', () => {
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
     expect(result.grounded).toBe(true);
+    expect(result.horizontalBlocked).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
     expect(result.position.y).toBeCloseTo(2.15, 1);
   });
@@ -53,6 +54,7 @@ describe('Rapier character physics', () => {
       true,
     );
     expect(throughCanopy.position.x).toBeGreaterThan(0.65);
+    expect(throughCanopy.horizontalBlocked).toBe(false);
 
     physics.dispose();
     physics = await RapierCharacterPhysics.create([
@@ -66,6 +68,7 @@ describe('Rapier character physics', () => {
       true,
     );
     expect(atTrunk.position.x).toBeLessThan(0.3);
+    expect(atTrunk.horizontalBlocked).toBe(true);
   });
 
   it('steps onto a single block from the ground without snagging on its edge', async () => {
@@ -74,6 +77,7 @@ describe('Rapier character physics', () => {
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
     expect(result.grounded).toBe(true);
+    expect(result.horizontalBlocked).toBe(false);
     expect(result.position.x).toBeGreaterThan(0.65);
     expect(result.position.y).toBeGreaterThan(2.8);
   });

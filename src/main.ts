@@ -891,7 +891,7 @@ renderer.setAnimationLoop(now=>{
   sun.position.set(Math.cos(cycle)*34,Math.max(-7,sunHeight*34),Math.sin(cycle)*34);
   sun.intensity=0.22+daylight*1.9;
   hemisphere.intensity=0.42+daylight*1.55;
-  world.update(worldTime);
+  world.update(worldTime,dt);
   if(world.collisionRevision!==physicsCollisionRevision) {
     const changes=world.consumeCollisionChanges();
     playerPhysics.syncWorldChanges(changes,changes.reset?world.serialize():[],(chunkX,chunkZ)=>world.collisionChunkRecords(chunkX,chunkZ));
@@ -912,6 +912,8 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
+    const bump=player.consumeBumpEvent();
+    if(bump) world.reactToTreeImpact(bump.x,bump.z,bump.directionX,bump.directionZ,now);
     // Picking across the instanced world is CPU work; 10 Hz is enough for this visual preview.
     if(now-lastInteractionPreviewAt>=100) {
       world.updateInteractionPreview(camera,selectedBlock,player.snapshot());

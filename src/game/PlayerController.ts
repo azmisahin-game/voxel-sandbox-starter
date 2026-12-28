@@ -3,6 +3,13 @@ import { WORLD_RADIUS } from './terrain';
 import { RapierCharacterPhysics } from './RapierCharacterPhysics';
 import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT, PLAYER_CAMERA_FOCUS_OFFSET, PLAYER_SUPPORT_PROBE } from './playerBounds';
 
+export interface PlayerBumpEvent {
+  x: number;
+  z: number;
+  directionX: number;
+  directionZ: number;
+}
+
 export class PlayerController {
   private readonly keys = new Set<string>();
   private readonly position = new THREE.Vector3();
@@ -11,6 +18,8 @@ export class PlayerController {
   private readonly lastSafePosition = new THREE.Vector3();
   private stableGroundSeconds = 0;
   private fallRecoveryEvent = false;
+  private bumpEvent: PlayerBumpEvent | null = null;
+  private wasHorizontallyBlocked = false;
   private moveX = 0;
   private moveY = 0;
   private yaw = 0.4;
@@ -121,6 +130,8 @@ export class PlayerController {
       this.moveY = 0;
       this.glideHeld = false;
       this.moving = false;
+      this.wasHorizontallyBlocked = false;
+      this.bumpEvent = null;
     }
   }
 
@@ -143,6 +154,12 @@ export class PlayerController {
     const recovered = this.fallRecoveryEvent;
     this.fallRecoveryEvent = false;
     return recovered;
+  }
+
+  consumeBumpEvent(): PlayerBumpEvent | null {
+    const event = this.bumpEvent;
+    this.bumpEvent = null;
+    return event;
   }
 
   setGlideHeld(held: boolean): void {
@@ -204,7 +221,6 @@ export class PlayerController {
       this.horizontalVelocity.y = THREE.MathUtils.damp(this.horizontalVelocity.y, targetVelocityZ, response, dt);
       desiredMoveX = this.horizontalVelocity.x * dt;
       desiredMoveZ = this.horizontalVelocity.y * dt;
-      this.moving = this.moving || this.horizontalVelocity.length() > 0.14;
     } else if (this.moving) {
       const oldGround = this.surfaceHeight(this.position.x, this.position.z);
       const maxStep = jumpStarted ? 2.1 : 1.1;
@@ -238,11 +254,24 @@ export class PlayerController {
     }
 
     if (this.physics) {
+      const previousX = this.position.x;
+      const previousZ = this.position.z;
+      const attemptedHorizontal = Math.hypot(desiredMoveX, desiredMoveZ);
       const result = this.physics.move(this.position, {
         x: desiredMoveX,
         y: this.verticalVelocity * dt,
         z: desiredMoveZ,
       }, wasGrounded);
+      if (result.horizontalBlocked && attemptedHorizontal > 0.04 && !this.wasHorizontallyBlocked) {
+        this.bumpEvent = {
+          x: previousX,
+          z: previousZ,
+          directionX: desiredMoveX / attemptedHorizontal,
+          directionZ: desiredMoveZ / attemptedHorizontal,
+        };
+      }
+      this.wasHorizontallyBlocked = result.horizontalBlocked;
+      this.moving = Math.hypot(result.position.x - previousX, result.position.z - previousZ) > 0.002;
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;
       if (result.ceilingHit) {
@@ -305,6 +334,8 @@ export class PlayerController {
     this.pitch = value.pitch;
     this.verticalVelocity = 0;
     this.horizontalVelocity.set(0, 0);
+    this.wasHorizontallyBlocked = false;
+    this.bumpEvent = null;
     this.grounded = Math.abs(this.position.y - (this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT)) < 0.12
       || this.isBlocked(this.position.x, this.position.z, this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE);
     this.stableGroundSeconds = 0;

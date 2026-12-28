@@ -39,6 +39,39 @@ describe('voxel block interactions',()=>{
     }
   });
 
+  it('makes a contacted tree sway without moving nearby stone blocks',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      world.load([
+        {x:0,y:1,z:0,type:'wood'},
+        {x:0,y:2,z:0,type:'wood'},
+        {x:0,y:3,z:0,type:'wood'},
+        {x:0,y:4,z:0,type:'wood'},
+        {x:0,y:2,z:1,type:'leaves'},
+        {x:0,y:3,z:1,type:'leaves'},
+        {x:3,y:0,z:0,type:'stone'},
+      ],1337);
+      const wood=scene.children.find(item=>item.name==='blocks-wood') as THREE.InstancedMesh;
+      const stone=scene.children.find(item=>item.name==='blocks-stone') as THREE.InstancedMesh;
+      const woodBefore=new THREE.Matrix4();
+      const stoneBefore=new THREE.Matrix4();
+      const woodAfter=new THREE.Matrix4();
+      const stoneAfter=new THREE.Matrix4();
+      wood.getMatrixAt(3,woodBefore);
+      stone.getMatrixAt(0,stoneBefore);
+
+      expect(world.reactToTreeImpact(0,-1,0,1,1000)).toBe(true);
+      world.update(1016,0.016);
+      wood.getMatrixAt(3,woodAfter);
+      stone.getMatrixAt(0,stoneAfter);
+      expect(woodAfter.equals(woodBefore)).toBe(false);
+      expect(stoneAfter.equals(stoneBefore)).toBe(true);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('does not place a block inside the player collision space',()=>{
     const {world,camera}=createTargetWorld();
     try {
