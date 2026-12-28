@@ -41,6 +41,7 @@ try {
     await page.waitForTimeout(300);
     const initial = await save(page);
     if (!initial) throw new Error('Initial player snapshot was not saved');
+    const moved = initial;
     console.log('PASS desktop game save snapshot');
     await page.keyboard.press('Space');
     await page.waitForTimeout(180);
