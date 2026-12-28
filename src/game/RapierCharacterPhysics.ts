@@ -115,7 +115,7 @@ export class RapierCharacterPhysics {
     const movedHorizontal = Math.hypot(horizontal.movement.x, horizontal.movement.z);
     const horizontalBlocked = wantedHorizontal > 0.001
       && rejectedHorizontal > 0.003
-      && movedHorizontal < wantedHorizontal * 0.82;
+      && movedHorizontal < wantedHorizontal * 0.65;
     const horizontalBlockNormal = horizontalBlocked
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
