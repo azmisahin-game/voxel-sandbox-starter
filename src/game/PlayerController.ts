@@ -271,7 +271,25 @@ export class PlayerController {
         };
       }
       this.wasHorizontallyBlocked = result.horizontalBlocked;
-      this.moving = Math.hypot(result.position.x - previousX, result.position.z - previousZ) > 0.002;
+      const actualMoveX = result.position.x - previousX;
+      const actualMoveZ = result.position.z - previousZ;
+      this.moving = Math.hypot(actualMoveX, actualMoveZ) > 0.002;
+      if (result.horizontalBlocked && attemptedHorizontal > 0.001) {
+        // Do not keep accumulating speed into a wall. Remove only the velocity
+        // component rejected by the character controller, preserving wall sliding.
+        const rejectedX = desiredMoveX - actualMoveX;
+        const rejectedZ = desiredMoveZ - actualMoveZ;
+        const rejectedLength = Math.hypot(rejectedX, rejectedZ);
+        if (rejectedLength > 0.001) {
+          const normalX = rejectedX / rejectedLength;
+          const normalZ = rejectedZ / rejectedLength;
+          const intoSurface = this.horizontalVelocity.x * normalX + this.horizontalVelocity.y * normalZ;
+          if (intoSurface > 0) {
+            this.horizontalVelocity.x -= normalX * intoSurface;
+            this.horizontalVelocity.y -= normalZ * intoSurface;
+          }
+        }
+      }
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;
       if (result.ceilingHit) {
