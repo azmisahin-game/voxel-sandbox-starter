@@ -85,7 +85,7 @@ The app includes a web app manifest, app icons and a service worker. On iPad, op
 
 ## Documents
 
-Read `AGENTS.md`, then `docs/PROJECT-VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/QUALITY-GATES.md`, `docs/DEVICE-TESTING.md` and `docs/MULTIPLAYER-DESIGN.md`.
+Read `AGENTS.md`, then `docs/OYUN-TASARIMI.md` for the product direction and production plan, followed by `docs/PROJECT-VISION.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/QUALITY-GATES.md`, `docs/DEVICE-TESTING.md` and `docs/MULTIPLAYER-DESIGN.md`.
 
 ## Publishing and updates
 
