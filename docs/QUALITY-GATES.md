@@ -56,3 +56,16 @@ A change is ready to merge only when the applicable checks pass.
 - [ ] Test on physical iPad Safari and Windows Chrome/Edge across separate networks.
 
 Do not mark iPad, offline or multiplayer device checks complete based solely on desktop CI.
+
+
+## Rapier character-physics acceptance
+
+- [ ] Rapier initializes locally; its WASM runtime does not require a third-party CDN request.
+- [ ] The player capsule stays grounded on generated terrain while walking.
+- [ ] The capsule slides along walls instead of losing an entire frame of movement.
+- [ ] Tree trunks, canopies, placed blocks and ceilings block the full capsule.
+- [ ] A grounded player can step up a single block; an airborne player cannot teleport onto it.
+- [ ] Jump, fall, landing and glide preserve floor contact and ceiling clearance.
+- [ ] Placed, removed, imported and remotely edited blocks update only affected collider columns when possible.
+- [ ] Keyboard and touch controls retain the same action mapping.
+- [ ] Physical Android, iPad and Windows acceptance is completed before calling movement production-ready.

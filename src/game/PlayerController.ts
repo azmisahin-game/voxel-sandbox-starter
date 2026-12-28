@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { WORLD_RADIUS } from './terrain';
+import { RapierCharacterPhysics } from './RapierCharacterPhysics';
 import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT, PLAYER_CAMERA_FOCUS_OFFSET, PLAYER_SUPPORT_PROBE } from './playerBounds';
 
 export class PlayerController {
   private readonly keys = new Set<string>();
   private readonly position = new THREE.Vector3();
+  private readonly horizontalVelocity = new THREE.Vector2();
+  private grounded = true;
   private moveX = 0;
   private moveY = 0;
   private yaw = 0.4;
@@ -25,6 +28,7 @@ export class PlayerController {
     private readonly canvas: HTMLCanvasElement,
     private readonly surfaceHeight: (x: number, z: number) => number,
     private readonly isBlocked: (x: number, z: number, feetY: number) => boolean = () => false,
+    private readonly physics?: RapierCharacterPhysics,
   ) {
     this.position.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
     this.camera.rotation.order = 'YXZ';
@@ -108,6 +112,7 @@ export class PlayerController {
     this.paused = paused;
     if (paused) {
       this.keys.clear();
+      this.horizontalVelocity.set(0, 0);
       this.moveX = 0;
       this.moveY = 0;
       this.glideHeld = false;
@@ -137,28 +142,20 @@ export class PlayerController {
   update(deltaSeconds: number): void {
     if (this.paused) return;
     this.recoverFromBlockedPosition();
-    const dt = Math.min(deltaSeconds, 0.05);
-    const forward = Math.max(
-      -1,
-      Math.min(
-        1,
-        Number(this.keys.has('w') || this.keys.has('arrowup'))
-          - Number(this.keys.has('s') || this.keys.has('arrowdown'))
-          + this.moveY,
-      ),
+    const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
+    if (dt <= 0) return;
+
+    const forward = THREE.MathUtils.clamp(
+      Number(this.keys.has('w') || this.keys.has('arrowup'))
+        - Number(this.keys.has('s') || this.keys.has('arrowdown')) + this.moveY,
+      -1, 1,
     );
-    const side = Math.max(
-      -1,
-      Math.min(
-        1,
-        Number(this.keys.has('d') || this.keys.has('arrowright'))
-          - Number(this.keys.has('a') || this.keys.has('arrowleft'))
-          + this.moveX,
-      ),
+    const side = THREE.MathUtils.clamp(
+      Number(this.keys.has('d') || this.keys.has('arrowright'))
+        - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.moveX,
+      -1, 1,
     );
 
-    // A grounded move may step up to the destination terrain surface. Once airborne,
-    // collision checks use the player's real current height so jumps cannot enter blocks.
     const floor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
     const terrainGrounded = this.position.y <= floor + 0.04 && this.verticalVelocity <= 0;
     const supportedByBlock = this.verticalVelocity <= 0
@@ -167,89 +164,112 @@ export class PlayerController {
         this.position.z,
         this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE,
       );
-    const wasGrounded = terrainGrounded || supportedByBlock;
+    const wasGrounded = this.physics ? this.grounded : terrainGrounded || supportedByBlock;
     const jumpStarted = this.jumpQueued && wasGrounded;
     if (jumpStarted) {
       this.verticalVelocity = 6.2;
       this.jumpEvent = true;
     }
     this.jumpQueued = false;
-    const terrainStepMovement = terrainGrounded && !jumpStarted;
-    this.gliding = (this.glideHeld || this.keys.has(' '))
-      && this.position.y > floor + 0.18
-      && this.verticalVelocity < 5.3;
 
     const glideForward = this.gliding ? (forward >= 0 ? Math.max(forward, 0.55) : forward * 0.45) : forward;
     const travelLength = Math.hypot(glideForward, side);
     this.moving = travelLength > 0.01;
+    let desiredMoveX = 0;
+    let desiredMoveZ = 0;
     if (this.moving) {
       const f = glideForward / Math.max(1, travelLength);
       const s = side / Math.max(1, travelLength);
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
       const speed = this.gliding ? 5.6 : this.keys.has('shift') ? 6.8 : 4.6;
-      const dx = (-sin * f + cos * s) * speed * dt;
-      const dz = (-cos * f - sin * s) * speed * dt;
+      desiredMoveX = (-sin * f + cos * s) * speed * dt;
+      desiredMoveZ = (-cos * f - sin * s) * speed * dt;
+    }
+
+    if (this.physics) {
+      const response = this.moving ? 13 : 19;
+      const targetVelocityX = desiredMoveX / dt;
+      const targetVelocityZ = desiredMoveZ / dt;
+      this.horizontalVelocity.x = THREE.MathUtils.damp(this.horizontalVelocity.x, targetVelocityX, response, dt);
+      this.horizontalVelocity.y = THREE.MathUtils.damp(this.horizontalVelocity.y, targetVelocityZ, response, dt);
+      desiredMoveX = this.horizontalVelocity.x * dt;
+      desiredMoveZ = this.horizontalVelocity.y * dt;
+      this.moving = this.moving || this.horizontalVelocity.length() > 0.14;
+    } else if (this.moving) {
       const oldGround = this.surfaceHeight(this.position.x, this.position.z);
       const maxStep = jumpStarted ? 2.1 : 1.1;
-
       const playerFeet = this.position.y - PLAYER_GROUND_OFFSET;
-      const substepCount = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.045));
-      const stepX = dx / substepCount;
-      const stepZ = dz / substepCount;
-
-      // Sweep the player's footprint in small increments. Rejecting a whole frame's
-      // movement when only its final point clips a block leaves a visible gap at walls.
+      const substepCount = Math.max(1, Math.ceil(Math.max(Math.abs(desiredMoveX), Math.abs(desiredMoveZ)) / 0.045));
+      const stepX = desiredMoveX / substepCount;
+      const stepZ = desiredMoveZ / substepCount;
       for (let step = 0; step < substepCount; step += 1) {
         const nextX = THREE.MathUtils.clamp(this.position.x + stepX, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
         const xGround = this.surfaceHeight(nextX, this.position.z);
-        const xFeet = terrainStepMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+        const xFeet = terrainGrounded && !jumpStarted ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
         if (Math.abs(xGround - oldGround) > maxStep || this.isBlocked(nextX, this.position.z, xFeet)) break;
         this.position.x = nextX;
       }
-
       for (let step = 0; step < substepCount; step += 1) {
         const nextZ = THREE.MathUtils.clamp(this.position.z + stepZ, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
         const zGround = this.surfaceHeight(this.position.x, nextZ);
-        const zFeet = terrainStepMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+        const zFeet = terrainGrounded && !jumpStarted ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
         if (Math.abs(zGround - oldGround) > maxStep || this.isBlocked(this.position.x, nextZ, zFeet)) break;
         this.position.z = nextZ;
       }
     }
 
-    const currentFloor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
+    this.gliding = (this.glideHeld || this.keys.has(' '))
+      && !wasGrounded
+      && this.verticalVelocity < 5.3;
     if (this.gliding) {
       this.verticalVelocity = Math.max(this.verticalVelocity - 3.6 * dt, -1.15);
     } else {
       this.verticalVelocity -= 15 * dt;
     }
 
-    const previousY = this.position.y;
-    const nextY = previousY + this.verticalVelocity * dt;
-    if (this.isBlocked(this.position.x, this.position.z, nextY - PLAYER_GROUND_OFFSET)) {
-      // Stop at the first clear point instead of letting the head or feet tunnel
-      // through a solid block during a fast jump or fall.
-      let safeY = previousY;
-      let blockedY = nextY;
-      for (let iteration = 0; iteration < 14; iteration += 1) {
-        const middleY = (safeY + blockedY) * 0.5;
-        if (this.isBlocked(this.position.x, this.position.z, middleY - PLAYER_GROUND_OFFSET)) {
-          blockedY = middleY;
-        } else {
-          safeY = middleY;
-        }
+    if (this.physics) {
+      const result = this.physics.move(this.position, {
+        x: desiredMoveX,
+        y: this.verticalVelocity * dt,
+        z: desiredMoveZ,
+      });
+      this.position.set(result.position.x, result.position.y, result.position.z);
+      this.grounded = result.grounded;
+      if (result.ceilingHit) {
+        this.verticalVelocity = 0;
+        this.gliding = false;
+      } else if (result.grounded && this.verticalVelocity < 0) {
+        this.verticalVelocity = 0;
+        this.gliding = false;
       }
-      this.position.y = safeY;
-      this.verticalVelocity = 0;
-      this.gliding = false;
     } else {
-      this.position.y = nextY;
-    }
-
-    if (this.position.y < currentFloor) {
-      this.position.y = currentFloor;
-      this.verticalVelocity = 0;
-      this.gliding = false;
+      const currentFloor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
+      const previousY = this.position.y;
+      const nextY = previousY + this.verticalVelocity * dt;
+      if (this.isBlocked(this.position.x, this.position.z, nextY - PLAYER_GROUND_OFFSET)) {
+        let safeY = previousY;
+        let blockedY = nextY;
+        for (let iteration = 0; iteration < 14; iteration += 1) {
+          const middleY = (safeY + blockedY) * 0.5;
+          if (this.isBlocked(this.position.x, this.position.z, middleY - PLAYER_GROUND_OFFSET)) {
+            blockedY = middleY;
+          } else {
+            safeY = middleY;
+          }
+        }
+        this.position.y = safeY;
+        this.verticalVelocity = 0;
+        this.gliding = false;
+      } else {
+        this.position.y = nextY;
+      }
+      if (this.position.y < currentFloor) {
+        this.position.y = currentFloor;
+        this.verticalVelocity = 0;
+        this.gliding = false;
+      }
+      this.grounded = this.position.y <= currentFloor + 0.04 && this.verticalVelocity <= 0;
     }
     this.syncCamera();
   }
@@ -268,6 +288,9 @@ export class PlayerController {
     this.yaw = value.yaw;
     this.pitch = value.pitch;
     this.verticalVelocity = 0;
+    this.horizontalVelocity.set(0, 0);
+    this.grounded = Math.abs(this.position.y - (this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT)) < 0.12
+      || this.isBlocked(this.position.x, this.position.z, this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE);
     this.gliding = false;
     this.clampPitch();
     this.syncCamera();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'little-realms-shell-v4';
+const CACHE_NAME = 'little-realms-shell-v5';
 const APP_PREFIX = self.location.pathname.replace(/sw\.js$/, '');
 const APP_SHELL = [
   APP_PREFIX,

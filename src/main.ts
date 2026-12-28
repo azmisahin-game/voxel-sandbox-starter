@@ -6,6 +6,7 @@ import { BirthdayFestival } from './game/birthdayFestival';
 import { StarShardHunt, type StarShardId } from './game/starShards';
 import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
+import { RapierCharacterPhysics } from './game/RapierCharacterPhysics';
 import { PLAYER_AVATAR_ROOT_OFFSET } from './game/playerBounds';
 import { CharacterAvatar, type CharacterAppearance } from './game/CharacterAvatar';
 import { GameAudio } from './game/audio';
@@ -110,6 +111,9 @@ for(let index=0;index<7;index++) {
 }
 
 const world=new BlockWorld(scene);
+const playerPhysics=await RapierCharacterPhysics.create(world.serialize());
+world.consumeCollisionChanges();
+let physicsCollisionRevision=world.collisionRevision;
 const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
 const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z));
 const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z));
@@ -119,6 +123,7 @@ const player=new PlayerController(
   renderer.domElement,
   (x,z)=>world.surfaceHeight(x,z),
   (x,z,feetY)=>world.isPlayerBlocked(x,z,feetY),
+  playerPhysics,
 );
 const APPEARANCE_STORAGE_KEY='little-realms-avatar-style-v1';
 function readAppearancePreference():CharacterAppearance {
@@ -874,6 +879,11 @@ renderer.setAnimationLoop(now=>{
   sun.intensity=0.22+daylight*1.9;
   hemisphere.intensity=0.42+daylight*1.55;
   world.update(worldTime);
+  if(world.collisionRevision!==physicsCollisionRevision) {
+    const changes=world.consumeCollisionChanges();
+    playerPhysics.syncWorldChanges(changes,world.serialize(),(x,z)=>world.collisionColumnRecords(x,z));
+    physicsCollisionRevision=changes.revision;
+  }
   creatures.update(worldTime);
   birthdayFestival.update(worldTime);
   guideSpirit.update(worldTime);
