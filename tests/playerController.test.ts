@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayerController } from '../src/game/PlayerController';
+import { BlockWorld } from '../src/game/BlockWorld';
+import { PLAYER_BODY_HEIGHT, PLAYER_GROUND_OFFSET, PLAYER_STANDING_HEIGHT } from '../src/game/playerBounds';
 
 function installBrowserMocks() {
   const browserWindow = new EventTarget();
@@ -56,18 +58,84 @@ describe('touch input regression coverage', () => {
     expect(camera.position.distanceTo(released)).toBe(0);
   });
 
-  it('can jump over a one-block obstacle instead of colliding at ground height', () => {
+  it('stops a jump at the underside of a solid overhead block', () => {
     installBrowserMocks();
     const canvas = new EventTarget() as unknown as HTMLCanvasElement;
     const camera = new THREE.PerspectiveCamera();
-    const player = new PlayerController(camera, canvas, () => 0, (_x, _z, feetY) => feetY < 1.5);
+    const ceilingBottom = 3.5;
+    const player = new PlayerController(
+      camera,
+      canvas,
+      () => 0,
+      (_x, _z, feetY) => feetY + PLAYER_BODY_HEIGHT > ceilingBottom,
+    );
+    player.requestJump();
+
+    let highestY = player.snapshot().y;
+    for (let frame = 0; frame < 20; frame += 1) {
+      player.update(0.02);
+      highestY = Math.max(highestY, player.snapshot().y);
+    }
+
+    expect(highestY).toBeLessThanOrEqual(ceilingBottom + PLAYER_GROUND_OFFSET + 0.02);
+    expect(highestY).toBeGreaterThan(2.7);
+  });
+
+  it('keeps the player outside a real tree canopy while jumping towards it', () => {
+    installBrowserMocks();
+    const world = new BlockWorld(new THREE.Scene());
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(
+      camera,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      (x, z) => world.surfaceHeight(x, z),
+      (x, z, feetY) => world.isPlayerBlocked(x, z, feetY),
+    );
+    const startX = -10;
+    const startZ = 3;
+    player.restore({
+      x: startX,
+      y: world.surfaceHeight(startX, startZ) + PLAYER_STANDING_HEIGHT,
+      z: startZ,
+      yaw: -Math.PI / 2,
+      pitch: 0,
+    });
     player.setJoystick(0, 1);
     player.requestJump();
 
-    for (let frame = 0; frame < 30; frame += 1) player.update(0.02);
+    for (let frame = 0; frame < 90; frame += 1) {
+      player.update(0.02);
+      const state = player.snapshot();
+      expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
+    }
+    expect(player.snapshot().x).toBeGreaterThan(startX + 0.1);
+    expect(player.snapshot().x).toBeLessThan(-8);
+    world.dispose();
+  });
 
-    expect(player.snapshot().y).toBeGreaterThan(2.8);
-    expect(player.snapshot().x).toBeLessThan(-0.2);
+  it('moves a saved player out of a tree trunk before gameplay resumes', () => {
+    installBrowserMocks();
+    const world = new BlockWorld(new THREE.Scene());
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(
+      camera,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      (x, z) => world.surfaceHeight(x, z),
+      (x, z, feetY) => world.isPlayerBlocked(x, z, feetY),
+    );
+    const treeX = -7;
+    const treeZ = 3;
+    player.restore({
+      x: treeX,
+      y: world.surfaceHeight(treeX, treeZ) + PLAYER_STANDING_HEIGHT,
+      z: treeZ,
+      yaw: 0.4,
+      pitch: -0.18,
+    });
+    const state = player.snapshot();
+    expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
+    expect(Math.hypot(state.x - treeX, state.z - treeZ)).toBeGreaterThan(0.5);
+    world.dispose();
   });
 
   it('clears movement and camera input when the page becomes hidden', () => {
