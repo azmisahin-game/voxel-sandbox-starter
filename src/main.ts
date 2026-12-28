@@ -57,6 +57,7 @@ const artUndoButton=$('#art-undo') as HTMLButtonElement;
 const artClearButton=$('#art-clear') as HTMLButtonElement;
 const outfitSelect=$('#appearance-outfit') as HTMLSelectElement;
 const hairSelect=$('#appearance-hair') as HTMLSelectElement;
+$('.version-tag').textContent=`v${__APP_VERSION__} · ${__APP_BUILD_ID__}`;
 
 const coarseInput=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const renderPixelRatio=coarseInput?1.15:1.6;
