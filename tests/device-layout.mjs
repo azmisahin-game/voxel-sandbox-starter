@@ -32,7 +32,12 @@ async function verify(name, browserType, contextOptions, viewports, touchExpecte
     for (let index = 0; index < viewports.length; index++) {
       const viewport = viewports[index];
       await page.setViewportSize(viewport);
-      await page.waitForTimeout(250);
+      await page.waitForFunction(({ width, height }) => {
+        const canvas = document.querySelector('#game-canvas');
+        if (!canvas) return false;
+        const rect = canvas.getBoundingClientRect();
+        return Math.abs(rect.width - width) <= 2 && Math.abs(rect.height - height) <= 2;
+      }, viewport, { timeout: 3000 });
       const state = await page.evaluate(() => {
         const rect = selector => {
           const element = document.querySelector(selector);
