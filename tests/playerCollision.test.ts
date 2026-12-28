@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BlockWorld } from '../src/game/BlockWorld';
+import { PLAYER_GROUND_OFFSET, PLAYER_STANDING_HEIGHT } from '../src/game/playerBounds';
 
 describe('player block collision',()=>{
   let world:BlockWorld|undefined;
@@ -25,7 +26,23 @@ describe('player block collision',()=>{
     expect(world.isPlayerBlocked(x,z,feetY)).toBe(false);
   });
 
-  it('detects blocks when the player overlaps the edge of a block cell',()=>{
+  it('treats the trunk and canopy of the fixed meadow tree as solid player obstacles',()=>{
+    world=new BlockWorld(new THREE.Scene());
+    const x=-7;
+    const z=3;
+    const feetY=world.surfaceHeight(x,z)+0.5;
+    expect(world.isPlayerBlocked(x,z,feetY)).toBe(true);
+  });
+
+  it('uses the shared player ground offset when checking saved positions',()=>{
+    world=new BlockWorld(new THREE.Scene());
+    const x=18;
+    const z=18;
+    const playerY=world.surfaceHeight(x,z)+PLAYER_STANDING_HEIGHT;
+    expect(world.isPlayerBlocked(x,z,playerY-PLAYER_GROUND_OFFSET)).toBe(false);
+  });
+
+  it('detects blocks when the player overlaps the edge of a block cell',()=>
     world=new BlockWorld(new THREE.Scene());
     const x=18;
     const z=18;
