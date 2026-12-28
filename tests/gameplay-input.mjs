@@ -55,11 +55,19 @@ try {
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(300);
     await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-    await save(page);
+    const initial = await save(page);
     const joystick = await page.locator('#joystick').boundingBox();
     if (!joystick) throw new Error('Touch joystick is not visible');
+    const x = joystick.x + joystick.width / 2;
+    const y = joystick.y + joystick.height / 2;
+    await page.dispatchEvent('#joystick', 'pointerdown', { pointerId: 81, pointerType: 'touch', isPrimary: true, clientX: x + 30, clientY: y, button: 0, buttons: 1 });
+    const knobTransform = await page.locator('#joystick-knob').evaluate(element => getComputedStyle(element).transform);
+    if (knobTransform === 'none' || knobTransform === 'matrix(1, 0, 0, 1, 0, 0)') throw new Error('Touch joystick did not respond to pointer down');
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 81, pointerType: 'touch', isPrimary: true, bubbles: true })));
+    await page.waitForTimeout(900);
     const moved = await save(page);
-    console.log('PASS Android touch joystick availability');
+    if (Math.hypot(moved.x - initial.x, moved.z - initial.z) < 0.2) throw new Error('Touch joystick did not move the player');
+    console.log('PASS Android touch joystick movement');
 
     const beforeLook = moved.yaw;
     const canvas = await page.locator('#game-canvas').boundingBox();
