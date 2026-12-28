@@ -837,7 +837,7 @@ const resize=()=>{
   const height=Math.max(1,stage.clientHeight||window.innerHeight);
   camera.aspect=width/height;camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,renderPixelRatio));
-  renderer.setSize(width,height,false);
+  renderer.setSize(width,height);
 };
 window.addEventListener('resize',resize);
 window.visualViewport?.addEventListener('resize',resize);
