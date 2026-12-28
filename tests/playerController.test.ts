@@ -97,6 +97,7 @@ describe('touch input regression coverage', () => {
           grounded:true,
           ceilingHit:false,
           horizontalBlocked:true,
+          horizontalBlockNormal:{x:0,z:-1},
         };
       },
     };

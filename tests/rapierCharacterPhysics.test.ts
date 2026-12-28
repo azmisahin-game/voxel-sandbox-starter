@@ -116,7 +116,15 @@ describe('Rapier character physics', () => {
     player.restore({ x: 0, y: 2.15, z: 1, yaw: 0, pitch: 0 });
     player.setJoystick(0, 1);
 
-    for (let frame = 0; frame < 120; frame += 1) player.update(1 / 60);
+    const trace: Array<{frame:number;x:number;y:number;z:number;cameraY:number}> = [];
+    for (let frame = 0; frame < 120; frame += 1) {
+      player.update(1 / 60);
+      if (frame < 24 || frame % 12 === 0) {
+        const state = player.snapshot();
+        trace.push({frame,x:state.x,y:state.y,z:state.z,cameraY:camera.position.y});
+      }
+    }
+    console.log('EMPTY_PLATFORM_TRACE', JSON.stringify(trace));
     const settledPosition = player.snapshot();
     const settledCamera = camera.position.clone();
 
