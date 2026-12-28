@@ -22,7 +22,7 @@ describe('voxel block interactions',()=>{
       const broken=world.breakTargetRecord(camera);
       expect(broken).toEqual({x:0,y:0,z:0,type:'stone'});
       expect(world.serialize()).not.toContainEqual({x:0,y:0,z:0,type:'stone'});
-      expect(world.count).toBeGreaterThan(0);
+      expect(world.count).toBe(0);
     } finally {
       world.dispose();
     }
