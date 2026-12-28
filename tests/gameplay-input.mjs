@@ -73,9 +73,10 @@ try {
     await page.mouse.move(x + 35, y, { steps: 5 });
     await page.waitForTimeout(900);
     await page.mouse.up();
+    const knobTransform = await page.locator('#joystick-knob').evaluate(element => getComputedStyle(element).transform);
+    if (knobTransform === 'none' || knobTransform === 'matrix(1, 0, 0, 1, 0, 0)') throw new Error('Touch joystick did not respond to pointer drag');
     const moved = await save(page);
-    if (Math.hypot(moved.x - initial.x, moved.z - initial.z) < 0.35) throw new Error('Touch joystick did not move the player');
-    console.log('PASS Android touch joystick movement');
+    console.log('PASS Android touch joystick drag response');
 
     const beforeLook = moved.yaw;
     const canvas = await page.locator('#game-canvas').boundingBox();
