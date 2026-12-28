@@ -77,7 +77,7 @@ describe('touch input regression coverage', () => {
       highestY = Math.max(highestY, player.snapshot().y);
     }
 
-    expect(highestY).toBeLessThanOrEqual(ceilingBottom + PLAYER_GROUND_OFFSET + 0.02);
+    expect(highestY).toBeLessThanOrEqual(ceilingBottom + PLAYER_GROUND_OFFSET - PLAYER_BODY_HEIGHT + 0.02);
     expect(highestY).toBeGreaterThan(2.7);
   });
 
