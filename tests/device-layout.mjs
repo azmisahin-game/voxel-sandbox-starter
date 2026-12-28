@@ -26,6 +26,9 @@ async function verify(name, browserType, contextOptions, viewports, touchExpecte
     await page.locator('#start-solo').click();
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(700);
+    // The app requests fullscreen on touch devices; leave fullscreen so Playwright can emulate rotation.
+    await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+    await page.waitForTimeout(150);
     for (let index = 0; index < viewports.length; index++) {
       const viewport = viewports[index];
       await page.setViewportSize(viewport);
