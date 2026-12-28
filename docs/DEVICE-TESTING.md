@@ -35,3 +35,10 @@
 ## Acceptance record
 
 Record the exact device model, OS version, browser version, screen orientation, date and result for every step. Separate automated CI results from physical-device acceptance. Do not claim a platform is fully supported until its physical acceptance steps pass.
+
+
+## Automated viewport and orientation checks
+
+The CI workflow runs Chromium using Pixel 7 touch emulation, WebKit using iPad touch emulation, and desktop Chromium at three Windows-sized viewport dimensions. It checks app startup, 3D canvas sizing, touch-control visibility/clipping and hotbar overlap after changing orientation. Screenshots are uploaded as the `device-layout-screenshots` workflow artifact.
+
+These are browser-engine and viewport-emulation checks, not physical Android/iPad hardware acceptance. Windows is tested in desktop Chromium emulation, not on a physical Windows device. Physical-device checks remain separate.
