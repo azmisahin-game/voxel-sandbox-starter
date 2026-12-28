@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
+import { PHYSICS_COLLISION_CHUNK_SIZE, collisionChunkCoordinate, collisionChunkKey } from './collisionChunks';
 import type { BlockRecord } from './worldData';
 
 type RapierWorld = InstanceType<typeof RAPIER.World>;
@@ -18,12 +19,13 @@ export interface CollisionChangeSet {
   columns: Array<{ x: number; z: number }>;
 }
 
-const columnKey = (x: number, z: number): string => `${x},${z}`;
+type VerticalSegment = { minY: number; maxY: number; columns: Set<string> };
+const columnKey = (x: number, z: number): string => x + ',' + z;
 let initialization: Promise<void> | null = null;
 
 /** Rapier-backed kinematic capsule; gameplay coordinates remain at the avatar pivot. */
 export class RapierCharacterPhysics {
-  private readonly collidersByColumn = new Map<string, RapierCollider[]>();
+  private readonly collidersByChunk = new Map<string, RapierCollider[]>();
 
   private constructor(
     private readonly physicsWorld: RapierWorld,
@@ -48,13 +50,17 @@ export class RapierCharacterPhysics {
     const characterCollider = physicsWorld.createCollider(
       RAPIER.ColliderDesc.capsule(capsuleHalfHeight, PLAYER_COLLISION_RADIUS),
     );
-
     const physics = new RapierCharacterPhysics(physicsWorld, characterController, characterCollider);
     physics.rebuildAll(blocks);
     return physics;
   }
 
-  /** Compute a safe movement against the current static world and return the corrected position. */
+  get colliderCount(): number {
+    let count = 0;
+    for (const colliders of this.collidersByChunk.values()) count += colliders.length;
+    return count;
+  }
+
   move(position: CharacterPosition, desired: CharacterPosition): CharacterMoveResult {
     const capsuleCenter = {
       x: position.x,
@@ -82,83 +88,160 @@ export class RapierCharacterPhysics {
     };
   }
 
-  /** Update only changed voxel columns so a normal block edit does not rebuild the island. */
+  /** Rebuild only touched 8x8 regions after block edits; a loaded world resets all regions. */
   syncWorldChanges(
     changes: CollisionChangeSet,
     allBlocks: BlockRecord[],
-    getColumnBlocks: (x: number, z: number) => BlockRecord[],
+    getChunkBlocks: (chunkX: number, chunkZ: number) => BlockRecord[],
   ): void {
     if (changes.reset) {
       this.rebuildAll(allBlocks);
       return;
     }
-    for (const column of changes.columns) {
-      this.replaceColumn(column.x, column.z, getColumnBlocks(column.x, column.z));
+    const dirtyChunks = new Set<string>();
+    for (const column of changes.columns) dirtyChunks.add(collisionChunkKey(column.x, column.z));
+    for (const key of dirtyChunks) {
+      const coordinates = key.split(',').map(Number);
+      const chunkX = coordinates[0]!;
+      const chunkZ = coordinates[1]!;
+      this.replaceChunk(chunkX, chunkZ, getChunkBlocks(chunkX, chunkZ));
     }
-    if (changes.columns.length > 0) this.physicsWorld.step();
+    if (dirtyChunks.size > 0) this.physicsWorld.step();
   }
 
   private rebuildAll(blocks: BlockRecord[]): void {
-    for (const colliders of this.collidersByColumn.values()) {
+    for (const colliders of this.collidersByChunk.values()) {
       for (const collider of colliders) this.physicsWorld.removeCollider(collider, true);
     }
-    this.collidersByColumn.clear();
+    this.collidersByChunk.clear();
 
-    const columns = new Map<string, { x: number; z: number; blocks: BlockRecord[] }>();
+    const chunks = new Map<string, { chunkX: number; chunkZ: number; blocks: BlockRecord[] }>();
     for (const block of blocks) {
-      const key = columnKey(block.x, block.z);
-      let column = columns.get(key);
-      if (!column) {
-        column = { x: block.x, z: block.z, blocks: [] };
-        columns.set(key, column);
+      const chunkX = collisionChunkCoordinate(block.x);
+      const chunkZ = collisionChunkCoordinate(block.z);
+      const key = chunkX + ',' + chunkZ;
+      let chunk = chunks.get(key);
+      if (!chunk) {
+        chunk = { chunkX, chunkZ, blocks: [] };
+        chunks.set(key, chunk);
       }
-      column.blocks.push(block);
+      chunk.blocks.push(block);
     }
-    for (const column of columns.values()) this.replaceColumn(column.x, column.z, column.blocks);
-    // Rapier refreshes its broadphase/query structures during step(); KCC queries
-    // must see freshly inserted static colliders before the first movement.
+    for (const chunk of chunks.values()) this.replaceChunk(chunk.chunkX, chunk.chunkZ, chunk.blocks);
+    // Refresh Rapier's broadphase/query data before the first character-controller query.
     this.physicsWorld.step();
   }
 
-  private replaceColumn(x: number, z: number, blocks: BlockRecord[]): void {
-    const key = columnKey(x, z);
-    const existing = this.collidersByColumn.get(key);
+  private replaceChunk(chunkX: number, chunkZ: number, blocks: BlockRecord[]): void {
+    const key = chunkX + ',' + chunkZ;
+    const existing = this.collidersByChunk.get(key);
     if (existing) {
       for (const collider of existing) this.physicsWorld.removeCollider(collider, true);
-      this.collidersByColumn.delete(key);
+      this.collidersByChunk.delete(key);
     }
     if (blocks.length === 0) return;
 
-    // Merge vertically adjacent voxels into one collider to avoid seams between layers.
-    const levels = [...new Set(blocks.map(block => block.y))].sort((a, b) => a - b);
-    const colliders: RapierCollider[] = [];
-    let start = levels[0]!;
-    let end = start;
-    const addSegment = (minY: number, maxY: number): void => {
-      const descriptor = RAPIER.ColliderDesc.cuboid(0.5, (maxY - minY + 1) / 2, 0.5)
-        .setTranslation(x, (minY + maxY) / 2, z)
-        .setFriction(0.85)
-        .setRestitution(0);
-      colliders.push(this.physicsWorld.createCollider(descriptor));
-    };
+    // Collect contiguous vertical runs per column. Adjacent columns with the same run
+    // are greedily merged into one rectangular cuboid collider.
+    const levelsByColumn = new Map<string, number[]>();
+    for (const block of blocks) {
+      const column = columnKey(block.x, block.z);
+      let levels = levelsByColumn.get(column);
+      if (!levels) {
+        levels = [];
+        levelsByColumn.set(column, levels);
+      }
+      levels.push(block.y);
+    }
 
-    for (let index = 1; index < levels.length; index += 1) {
-      const level = levels[index]!;
-      if (level === end + 1) {
-        end = level;
-      } else {
-        addSegment(start, end);
-        start = level;
-        end = level;
+    const segments = new Map<string, VerticalSegment>();
+    for (const [column, rawLevels] of levelsByColumn) {
+      const levels = Array.from(new Set(rawLevels)).sort((a, b) => a - b);
+      if (levels.length === 0) continue;
+      let startY = levels[0]!;
+      let endY = startY;
+      const addSegment = (): void => {
+        const segmentKey = startY + ':' + endY;
+        let segment = segments.get(segmentKey);
+        if (!segment) {
+          segment = { minY: startY, maxY: endY, columns: new Set<string>() };
+          segments.set(segmentKey, segment);
+        }
+        segment.columns.add(column);
+      };
+      for (let index = 1; index < levels.length; index += 1) {
+        const level = levels[index]!;
+        if (level === endY + 1) {
+          endY = level;
+        } else {
+          addSegment();
+          startY = level;
+          endY = level;
+        }
+      }
+      addSegment();
+    }
+
+    const colliders: RapierCollider[] = [];
+    for (const segment of segments.values()) {
+      const remaining = new Set(segment.columns);
+      while (remaining.size > 0) {
+        let firstX = Infinity;
+        let firstZ = Infinity;
+        for (const cell of remaining) {
+          const coordinates = cell.split(',').map(Number);
+          const x = coordinates[0]!;
+          const z = coordinates[1]!;
+          if (z < firstZ || (z === firstZ && x < firstX)) {
+            firstX = x;
+            firstZ = z;
+          }
+        }
+
+        let width = 1;
+        while (remaining.has(columnKey(firstX + width, firstZ))) width += 1;
+        let depth = 1;
+        while (true) {
+          const nextZ = firstZ + depth;
+          let completeRow = true;
+          for (let offsetX = 0; offsetX < width; offsetX += 1) {
+            if (!remaining.has(columnKey(firstX + offsetX, nextZ))) {
+              completeRow = false;
+              break;
+            }
+          }
+          if (!completeRow) break;
+          depth += 1;
+        }
+
+        for (let offsetX = 0; offsetX < width; offsetX += 1) {
+          for (let offsetZ = 0; offsetZ < depth; offsetZ += 1) {
+            remaining.delete(columnKey(firstX + offsetX, firstZ + offsetZ));
+          }
+        }
+
+        const descriptor = RAPIER.ColliderDesc.cuboid(
+          width / 2,
+          (segment.maxY - segment.minY + 1) / 2,
+          depth / 2,
+        )
+          .setTranslation(
+            firstX + (width - 1) / 2,
+            (segment.minY + segment.maxY) / 2,
+            firstZ + (depth - 1) / 2,
+          )
+          .setFriction(0.85)
+          .setRestitution(0);
+        colliders.push(this.physicsWorld.createCollider(descriptor));
       }
     }
-    addSegment(start, end);
-    this.collidersByColumn.set(key, colliders);
+
+    if (colliders.length > 0) this.collidersByChunk.set(key, colliders);
   }
 
   dispose(): void {
     this.physicsWorld.removeCharacterController(this.characterController);
     this.physicsWorld.free();
-    this.collidersByColumn.clear();
+    this.collidersByChunk.clear();
   }
 }

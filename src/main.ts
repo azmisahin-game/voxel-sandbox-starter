@@ -894,7 +894,7 @@ renderer.setAnimationLoop(now=>{
   world.update(worldTime);
   if(world.collisionRevision!==physicsCollisionRevision) {
     const changes=world.consumeCollisionChanges();
-    playerPhysics.syncWorldChanges(changes,world.serialize(),(x,z)=>world.collisionColumnRecords(x,z));
+    playerPhysics.syncWorldChanges(changes,changes.reset?world.serialize():[],(chunkX,chunkZ)=>world.collisionChunkRecords(chunkX,chunkZ));
     physicsCollisionRevision=changes.revision;
   }
   creatures.update(worldTime);

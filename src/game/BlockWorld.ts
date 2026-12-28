@@ -3,6 +3,7 @@ import { BLOCK_TYPES, type BlockType } from './blockTypes';
 import { blockKey, type BlockRecord } from './worldData';
 import { biomeAt, hash2D, terrainHeight, WORLD_RADIUS } from './terrain';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
+import { PHYSICS_COLLISION_CHUNK_SIZE } from './collisionChunks';
 
 export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
@@ -32,6 +33,23 @@ export class BlockWorld {
     this.collisionResetRequired = false;
     this.changedCollisionColumns.clear();
     return { reset, revision: this.collisionRevisionValue, columns };
+  }
+
+  collisionChunkRecords(chunkX: number, chunkZ: number): BlockRecord[] {
+    const records: BlockRecord[] = [];
+    const minX = chunkX * PHYSICS_COLLISION_CHUNK_SIZE;
+    const minZ = chunkZ * PHYSICS_COLLISION_CHUNK_SIZE;
+    const maxX = minX + PHYSICS_COLLISION_CHUNK_SIZE - 1;
+    const maxZ = minZ + PHYSICS_COLLISION_CHUNK_SIZE - 1;
+    for (let x = minX; x <= maxX; x += 1) {
+      for (let z = minZ; z <= maxZ; z += 1) {
+        for (let y = -64; y <= 256; y += 1) {
+          const block = this.blocks.get(blockKey(x, y, z));
+          if (block) records.push({ ...block });
+        }
+      }
+    }
+    return records;
   }
 
   collisionColumnRecords(x: number, z: number): BlockRecord[] {

@@ -12,10 +12,19 @@ const makeFloor = (): BlockRecord[] => {
 
 describe('Rapier character physics', () => {
   let physics: RapierCharacterPhysics | null = null;
-
   afterEach(() => {
     physics?.dispose();
     physics = null;
+  });
+
+  it('merges adjacent equal-height voxel columns into a small collider set', async () => {
+    const blocks = makeFloor();
+    blocks.push(
+      { x: 1, y: 1, z: 0, type: 'stone' },
+      { x: 1, y: 2, z: 0, type: 'stone' },
+    );
+    physics = await RapierCharacterPhysics.create(blocks);
+    expect(physics.colliderCount).toBe(2);
   });
 
   it('keeps a standing capsule grounded and prevents it crossing a two-block wall', async () => {
@@ -25,30 +34,35 @@ describe('Rapier character physics', () => {
       { x: 1, y: 2, z: 0, type: 'stone' },
     );
     physics = await RapierCharacterPhysics.create(blocks);
-
-    const result = physics.move(
-      { x: 0, y: 2.15, z: 0 },
-      { x: 1, y: -0.03, z: 0 },
-    );
-
+    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
     expect(result.position.y).toBeCloseTo(2.15, 1);
   });
 
-  it('updates a changed block column without rebuilding the untouched floor', async () => {
+  it('steps onto a single block from the ground without snagging on its edge', async () => {
+    const blocks = makeFloor();
+    blocks.push({ x: 1, y: 1, z: 0, type: 'stone' });
+    physics = await RapierCharacterPhysics.create(blocks);
+    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    expect(result.grounded).toBe(true);
+    expect(result.position.x).toBeGreaterThan(0.65);
+    expect(result.position.y).toBeGreaterThan(2.8);
+  });
+
+  it('updates a changed block chunk without rebuilding untouched chunks', async () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];
     physics = await RapierCharacterPhysics.create(blocks);
-
     const blocked = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(blocked.position.x).toBeLessThan(0.3);
 
     physics.syncWorldChanges(
       { reset: false, revision: 2, columns: [{ x: 1, z: 0 }] },
       [],
-      (x, z) => floor.filter(block => block.x === x && block.z === z),
+      (chunkX, chunkZ) => floor.filter(block => Math.floor(block.x / 8) === chunkX && Math.floor(block.z / 8) === chunkZ),
     );
+    expect(physics.colliderCount).toBe(1);
     const open = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(open.position.x).toBeGreaterThan(0.65);
   });
