@@ -38,6 +38,8 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Responsive device and orientation tests
         run: node tests/device-layout.mjs
+      - name: Gameplay keyboard and touch input tests
+        run: node tests/gameplay-input.mjs
       - name: Upload device screenshots
         if: always()
         uses: actions/upload-artifact@v4
