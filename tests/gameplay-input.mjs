@@ -63,8 +63,8 @@ try {
     await page.dispatchEvent('#joystick', 'pointerdown', { pointerId: 81, pointerType: 'touch', isPrimary: true, clientX: x + 30, clientY: y, button: 0, buttons: 1 });
     const knobTransform = await page.locator('#joystick-knob').evaluate(element => getComputedStyle(element).transform);
     if (knobTransform === 'none' || knobTransform === 'matrix(1, 0, 0, 1, 0, 0)') throw new Error('Touch joystick did not respond to pointer down');
-    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 81, pointerType: 'touch', isPrimary: true, bubbles: true })));
     await page.waitForTimeout(900);
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 81, pointerType: 'touch', isPrimary: true, bubbles: true })));
     const moved = await save(page);
     if (Math.hypot(moved.x - initial.x, moved.z - initial.z) < 0.2) throw new Error('Touch joystick did not move the player');
     console.log('PASS Android touch joystick movement');
