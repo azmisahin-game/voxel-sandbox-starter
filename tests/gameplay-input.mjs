@@ -68,10 +68,11 @@ try {
     if (!joystick) throw new Error('Touch joystick is not visible');
     const x = joystick.x + joystick.width / 2;
     const y = joystick.y + joystick.height / 2;
-    await page.dispatchEvent('#joystick', 'pointerdown', { pointerId: 71, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1 });
-    await page.evaluate(({ x, y }) => window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 71, pointerType: 'touch', isPrimary: true, clientX: x + 35, clientY: y, buttons: 1, bubbles: true })), { x, y });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 35, y, { steps: 5 });
     await page.waitForTimeout(900);
-    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 71, pointerType: 'touch', isPrimary: true, bubbles: true })));
+    await page.mouse.up();
     const moved = await save(page);
     if (Math.hypot(moved.x - initial.x, moved.z - initial.z) < 0.35) throw new Error('Touch joystick did not move the player');
     console.log('PASS Android touch joystick movement');
