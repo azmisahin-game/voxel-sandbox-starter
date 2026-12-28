@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLOCK_TYPES, type BlockType } from './blockTypes';
 import { blockKey, type BlockRecord } from './worldData';
 import { biomeAt, hash2D, terrainHeight, WORLD_RADIUS } from './terrain';
+import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
 
 export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
@@ -164,23 +165,23 @@ export class BlockWorld {
     return terrainHeight(Math.round(x),Math.round(z),this.seed);
   }
 
-  /** Test the player's small horizontal footprint against solid blocks above the ground. */
+  /** Test the player's full body volume against every solid block it overlaps. */
   isPlayerBlocked(x:number,z:number,feetY:number):boolean {
-    const minX=Math.floor(x-0.34);
-    const maxX=Math.ceil(x+0.34);
-    const minZ=Math.floor(z-0.34);
-    const maxZ=Math.ceil(z+0.34);
-    const minY=Math.floor(feetY);
-    const maxY=Math.ceil(feetY+1.8);
+    const minX=Math.floor(x-PLAYER_COLLISION_RADIUS-0.5);
+    const maxX=Math.ceil(x+PLAYER_COLLISION_RADIUS+0.5);
+    const minZ=Math.floor(z-PLAYER_COLLISION_RADIUS-0.5);
+    const maxZ=Math.ceil(z+PLAYER_COLLISION_RADIUS+0.5);
+    const minY=Math.floor(feetY-0.5);
+    const maxY=Math.ceil(feetY+PLAYER_BODY_HEIGHT+0.5);
 
     for(let blockX=minX;blockX<=maxX;blockX++) {
-      if(Math.abs(blockX-x)>0.84) continue;
+      if(x+PLAYER_COLLISION_RADIUS<=blockX-0.5||x-PLAYER_COLLISION_RADIUS>=blockX+0.5) continue;
       for(let blockZ=minZ;blockZ<=maxZ;blockZ++) {
-        if(Math.abs(blockZ-z)>0.84) continue;
+        if(z+PLAYER_COLLISION_RADIUS<=blockZ-0.5||z-PLAYER_COLLISION_RADIUS>=blockZ+0.5) continue;
         for(let blockY=minY;blockY<=maxY;blockY++) {
           const block=this.blocks.get(blockKey(blockX,blockY,blockZ));
           if(!block) continue;
-          if(blockY+0.5>feetY && blockY-0.5<feetY+1.8) return true;
+          if(blockY+0.5>feetY && blockY-0.5<feetY+PLAYER_BODY_HEIGHT) return true;
         }
       }
     }
@@ -211,13 +212,14 @@ export class BlockWorld {
     if(Math.abs(block.x)>WORLD_RADIUS+2||Math.abs(block.z)>WORLD_RADIUS+2||block.y < -3||block.y>32) return false;
     if(this.blocks.has(blockKey(block.x,block.y,block.z))) return false;
     if(playerPosition) {
-      const playerFeet=playerPosition.y-1.65;
-      const playerHead=playerFeet+1.8;
+      const playerFeet=playerPosition.y-PLAYER_GROUND_OFFSET;
+      const playerHead=playerFeet+PLAYER_BODY_HEIGHT;
       const blockBottom=block.y-0.5;
       const blockTop=block.y+0.5;
       const closestX=THREE.MathUtils.clamp(playerPosition.x,block.x-0.5,block.x+0.5);
       const closestZ=THREE.MathUtils.clamp(playerPosition.z,block.z-0.5,block.z+0.5);
-      const overlapsHorizontally=Math.hypot(playerPosition.x-closestX,playerPosition.z-closestZ)<0.42;
+      const overlapsHorizontally=Math.abs(playerPosition.x-closestX)<PLAYER_COLLISION_RADIUS
+        &&Math.abs(playerPosition.z-closestZ)<PLAYER_COLLISION_RADIUS;
       const overlapsVertically=blockTop>playerFeet&&blockBottom<playerHead;
       if(overlapsHorizontally&&overlapsVertically) return false;
     }
