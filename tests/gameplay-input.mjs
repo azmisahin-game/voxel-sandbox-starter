@@ -86,6 +86,14 @@ try {
     const jumped = await save(page);
     if (jumped.y < looked.y + 0.15) throw new Error('Touch jump button did not make the player jump');
     console.log('PASS Android touch jump');
+
+    // Holding the same touch control after takeoff must engage the glide, not just jump once.
+    await page.locator('#touch-jump').dispatchEvent('pointerdown', { pointerId: 74, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1 });
+    await page.waitForTimeout(650);
+    const gliding = await save(page);
+    await page.locator('#touch-jump').dispatchEvent('pointerup', { pointerId: 74, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0 });
+    if (gliding.y < initial.y + 0.25) throw new Error('Holding the touch jump control did not sustain the player in the air');
+    console.log('PASS Android touch long-press glide');
     if (errors.length) throw new Error('Mobile browser errors: ' + errors.join(' | '));
     await context.close();
   } finally { await mobile.close(); }
