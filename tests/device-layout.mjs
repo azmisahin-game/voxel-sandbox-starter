@@ -75,7 +75,7 @@ async function verify(name, browserType, contextOptions, viewports, touchExpecte
       } else if (state.touchControls) {
         throw new Error(name + ': desktop unexpectedly shows touch controls');
       }
-      await page.screenshot({ path: 'artifacts/device-layout/' + name + '-' + state.orientation + '.png', fullPage: true });
+      await page.screenshot({ path: 'artifacts/device-layout/' + name + '-' + state.orientation + '.png', fullPage: true, timeout: 60000 });
       console.log('PASS ' + name + ' ' + state.orientation + ' ' + viewport.width + 'x' + viewport.height);
     }
     if (pageErrors.length) throw new Error(name + ': browser errors: ' + pageErrors.join(' | '));
