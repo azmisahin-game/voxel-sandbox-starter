@@ -70,7 +70,13 @@ try {
     console.log('PASS embedded saved player is moved to clear ground');
 
     const approachSnapshot = structuredClone(worldSnapshot);
-    const startX = -10;
+    let startX = -10;
+    while (startX > -16 && hasPlayerOverlap({
+      x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3,
+    })) startX -= 1;
+    if (hasPlayerOverlap({ x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3 })) {
+      throw new Error('Could not find a clear starting position beside the tree');
+    }
     approachSnapshot.player = { x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3, yaw: -Math.PI / 2, pitch: 0 };
     await page.locator('#import-file').setInputFiles({
       name: 'tree-approach.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(approachSnapshot)),
