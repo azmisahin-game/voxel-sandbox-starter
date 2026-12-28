@@ -1,5 +1,6 @@
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 
 const baseURL = 'http://127.0.0.1:4174';
 const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', '4174', '--strictPort', '--bypass-lock'], { stdio: 'inherit' });
@@ -10,22 +11,13 @@ for (let i = 0; i < 60; i++) {
 }
 if (!ready) { server.kill(); throw new Error('Vite server did not become ready'); }
 
-async function readSavedPlayer(page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('little-realms', 1);
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const db = request.result;
-      const get = db.transaction('worlds', 'readonly').objectStore('worlds').get('last-played');
-      get.onsuccess = () => { resolve(get.result?.player ?? null); db.close(); };
-      get.onerror = () => { reject(get.error); db.close(); };
-    };
-  }));
-}
 async function save(page) {
-  await page.locator('#save-world').click();
-  await page.waitForFunction(() => document.querySelector('#save-indicator')?.classList.contains('visible'), null, { timeout: 10000 });
-  return readSavedPlayer(page);
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-world').click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  if (!path) throw new Error('World export did not produce a file');
+  return (JSON.parse(await readFile(path, 'utf8'))).player;
 }
 
 try {
