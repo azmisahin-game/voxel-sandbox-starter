@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WORLD_RADIUS } from './terrain';
-import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT, PLAYER_CAMERA_FOCUS_OFFSET } from './playerBounds';
+import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT, PLAYER_CAMERA_FOCUS_OFFSET, PLAYER_SUPPORT_PROBE } from './playerBounds';
 
 export class PlayerController {
   private readonly keys = new Set<string>();
@@ -160,14 +160,21 @@ export class PlayerController {
     // A grounded move may step up to the destination terrain surface. Once airborne,
     // collision checks use the player's real current height so jumps cannot enter blocks.
     const floor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
-    const wasGrounded = this.position.y <= floor + 0.04 && this.verticalVelocity <= 0;
+    const terrainGrounded = this.position.y <= floor + 0.04 && this.verticalVelocity <= 0;
+    const supportedByBlock = this.verticalVelocity <= 0
+      && this.isBlocked(
+        this.position.x,
+        this.position.z,
+        this.position.y - PLAYER_GROUND_OFFSET - PLAYER_SUPPORT_PROBE,
+      );
+    const wasGrounded = terrainGrounded || supportedByBlock;
     const jumpStarted = this.jumpQueued && wasGrounded;
     if (jumpStarted) {
       this.verticalVelocity = 6.2;
       this.jumpEvent = true;
     }
     this.jumpQueued = false;
-    const groundedMovement = wasGrounded && !jumpStarted;
+    const terrainStepMovement = terrainGrounded && !jumpStarted;
     this.gliding = (this.glideHeld || this.keys.has(' '))
       && this.position.y > floor + 0.18
       && this.verticalVelocity < 5.3;
@@ -189,14 +196,14 @@ export class PlayerController {
       const nextX = THREE.MathUtils.clamp(this.position.x + dx, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const xGround = this.surfaceHeight(nextX, this.position.z);
       const playerFeet = this.position.y - PLAYER_GROUND_OFFSET;
-      const xFeet = groundedMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+      const xFeet = terrainStepMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
       if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, xFeet)) {
         this.position.x = nextX;
       }
 
       const nextZ = THREE.MathUtils.clamp(this.position.z + dz, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const zGround = this.surfaceHeight(this.position.x, nextZ);
-      const zFeet = groundedMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+      const zFeet = terrainStepMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
       if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, zFeet)) {
         this.position.z = nextZ;
       }
