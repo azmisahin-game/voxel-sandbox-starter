@@ -27,21 +27,21 @@ describe('Rapier character physics', () => {
     physics = await RapierCharacterPhysics.create(blocks);
 
     const result = physics.move(
-      { x: 0, y: 2.65, z: 0 },
+      { x: 0, y: 2.15, z: 0 },
       { x: 1, y: -0.03, z: 0 },
     );
 
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
-    expect(result.position.y).toBeCloseTo(2.65, 1);
+    expect(result.position.y).toBeCloseTo(2.15, 1);
   });
 
   it('updates a changed block column without rebuilding the untouched floor', async () => {
     const floor = makeFloor();
-    const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }];
+    const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];
     physics = await RapierCharacterPhysics.create(blocks);
 
-    const blocked = physics.move({ x: 0, y: 2.65, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    const blocked = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(blocked.position.x).toBeLessThan(0.3);
 
     physics.syncWorldChanges(
@@ -49,7 +49,7 @@ describe('Rapier character physics', () => {
       [],
       (x, z) => floor.filter(block => block.x === x && block.z === z),
     );
-    const open = physics.move({ x: 0, y: 2.65, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    const open = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(open.position.x).toBeGreaterThan(0.65);
   });
 });
