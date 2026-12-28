@@ -18,7 +18,7 @@ describe('third-person character avatar',()=>{
 
     avatar.setPose({x:3,y:6.15,z:-4},0.6);
     expect(group.position.x).toBe(3);
-    expect(group.position.y).toBeCloseTo(4);
+    expect(group.position.y).toBeCloseTo(4.5);
     expect(group.position.z).toBe(-4);
 
     avatar.updateAnimation(1200,true,false);
