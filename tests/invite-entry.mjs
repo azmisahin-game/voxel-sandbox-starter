@@ -22,6 +22,8 @@ try {
     });
     await page.goto(baseURL + '/#' + invite.toString(), { waitUntil: 'networkidle' });
     await page.locator('#invite-welcome').waitFor({ state: 'visible' });
+    const buildLabel = await page.locator('.version-tag').textContent();
+    if (!buildLabel?.includes('local')) throw new Error('HUD does not show a live build identifier: ' + buildLabel);
     const join = page.locator('#join-invite');
     if (!(await join.isVisible())) throw new Error('Invite join action is not visible');
     if (!(await join.isEnabled())) throw new Error('Invite join action is disabled');
