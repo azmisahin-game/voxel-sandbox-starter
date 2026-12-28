@@ -95,6 +95,7 @@ export class RapierCharacterPhysics {
     for (const column of changes.columns) {
       this.replaceColumn(column.x, column.z, getColumnBlocks(column.x, column.z));
     }
+    if (changes.columns.length > 0) this.physicsWorld.step();
   }
 
   private rebuildAll(blocks: BlockRecord[]): void {
@@ -114,6 +115,9 @@ export class RapierCharacterPhysics {
       column.blocks.push(block);
     }
     for (const column of columns.values()) this.replaceColumn(column.x, column.z, column.blocks);
+    // Rapier refreshes its broadphase/query structures during step(); KCC queries
+    // must see freshly inserted static colliders before the first movement.
+    this.physicsWorld.step();
   }
 
   private replaceColumn(x: number, z: number, blocks: BlockRecord[]): void {
