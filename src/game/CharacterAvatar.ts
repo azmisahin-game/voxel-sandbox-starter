@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PLAYER_GROUND_OFFSET } from "./playerBounds";
 
 const PALETTES = [
   { coat: 0x56a8c0, trim: 0xf2d7a0, cape: 0x327b94, hair: 0x28384d },
@@ -219,7 +220,7 @@ export class CharacterAvatar {
   }
 
   setPose(position: { x: number; y: number; z: number }, yaw: number): void {
-    this.baseY = position.y - 2.15;
+    this.baseY = position.y - PLAYER_GROUND_OFFSET;
     this.group.position.set(position.x, this.baseY, position.z);
     this.group.rotation.y = yaw + Math.PI;
   }
