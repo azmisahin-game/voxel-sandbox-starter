@@ -6,6 +6,7 @@ import { BirthdayFestival } from './game/birthdayFestival';
 import { StarShardHunt, type StarShardId } from './game/starShards';
 import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
+import { PLAYER_GROUND_OFFSET } from './game/playerBounds';
 import { CharacterAvatar, type CharacterAppearance } from './game/CharacterAvatar';
 import { GameAudio } from './game/audio';
 import { ArtStudio, ART_PALETTE } from './game/artStudio';
@@ -276,7 +277,7 @@ function updateFriendsPlayers(players:RoomPlayer[]):void {
   for(const item of approvedPlayers) {
     if(item.id===multiplayer.currentPlayerId||!item.position) continue;
     const paletteIndex=approvedPlayers.findIndex(playerItem=>playerItem.id===item.id);
-    const target=new THREE.Vector3(item.position.x,item.position.y-2.15,item.position.z);
+    const target=new THREE.Vector3(item.position.x,item.position.y-PLAYER_GROUND_OFFSET,item.position.z);
     let avatar=remoteAvatars.get(item.id);
     if(!avatar) {
       const model=new CharacterAvatar(scene,item.appearance?.palette??paletteIndex);
