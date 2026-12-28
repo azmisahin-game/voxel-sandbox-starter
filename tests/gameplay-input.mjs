@@ -63,7 +63,7 @@ try {
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(300);
     await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-    const initial = await save(page);
+    await save(page);
     const joystick = await page.locator('#joystick').boundingBox();
     if (!joystick) throw new Error('Touch joystick is not visible');
     const x = joystick.x + joystick.width / 2;
