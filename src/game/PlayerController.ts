@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WORLD_RADIUS } from './terrain';
+import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT } from './playerBounds';
 
 export class PlayerController {
   private readonly keys = new Set<string>();
@@ -25,7 +26,7 @@ export class PlayerController {
     private readonly surfaceHeight: (x: number, z: number) => number,
     private readonly isBlocked: (x: number, z: number, feetY: number) => boolean = () => false,
   ) {
-    this.position.set(0, this.surfaceHeight(0, 0) + 2.15, 0);
+    this.position.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
     this.camera.rotation.order = 'YXZ';
     this.bindEvents();
     this.syncCamera();
@@ -155,13 +156,17 @@ export class PlayerController {
       ),
     );
 
-    const floor = this.surfaceHeight(this.position.x, this.position.z) + 2.15;
-    if (this.jumpQueued && this.position.y <= floor + 0.04) {
+    // A grounded move may step up to the destination terrain surface. Once airborne,
+    // collision checks use the player's real current height so jumps cannot enter blocks.
+    const floor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
+    const wasGrounded = this.position.y <= floor + 0.04 && this.verticalVelocity <= 0;
+    const jumpStarted = this.jumpQueued && wasGrounded;
+    if (jumpStarted) {
       this.verticalVelocity = 6.2;
       this.jumpEvent = true;
     }
-    const jumpRequested = this.jumpQueued;
     this.jumpQueued = false;
+    const groundedMovement = wasGrounded && !jumpStarted;
     this.gliding = (this.glideHeld || this.keys.has(' '))
       && this.position.y > floor + 0.18
       && this.verticalVelocity < 5.3;
@@ -178,29 +183,53 @@ export class PlayerController {
       const dx = (-sin * f + cos * s) * speed * dt;
       const dz = (-cos * f - sin * s) * speed * dt;
       const oldGround = this.surfaceHeight(this.position.x, this.position.z);
-      const maxStep = jumpRequested ? 2.1 : 1.1;
+      const maxStep = jumpStarted ? 2.1 : 1.1;
 
       const nextX = THREE.MathUtils.clamp(this.position.x + dx, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const xGround = this.surfaceHeight(nextX, this.position.z);
-      const playerFeet = this.position.y - 1.65;
-      if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, playerFeet)) {
+      const playerFeet = this.position.y - PLAYER_GROUND_OFFSET;
+      const xFeet = groundedMovement ? xGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+      if (Math.abs(xGround - oldGround) <= maxStep && !this.isBlocked(nextX, this.position.z, xFeet)) {
         this.position.x = nextX;
       }
 
       const nextZ = THREE.MathUtils.clamp(this.position.z + dz, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
       const zGround = this.surfaceHeight(this.position.x, nextZ);
-      if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, playerFeet)) {
+      const zFeet = groundedMovement ? zGround + PLAYER_GROUND_CLEARANCE : playerFeet;
+      if (Math.abs(zGround - oldGround) <= maxStep && !this.isBlocked(this.position.x, nextZ, zFeet)) {
         this.position.z = nextZ;
       }
     }
 
-    const currentFloor = this.surfaceHeight(this.position.x, this.position.z) + 2.15;
+    const currentFloor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
     if (this.gliding) {
       this.verticalVelocity = Math.max(this.verticalVelocity - 3.6 * dt, -1.15);
     } else {
       this.verticalVelocity -= 15 * dt;
     }
-    this.position.y += this.verticalVelocity * dt;
+
+    const previousY = this.position.y;
+    const nextY = previousY + this.verticalVelocity * dt;
+    if (this.isBlocked(this.position.x, this.position.z, nextY - PLAYER_GROUND_OFFSET)) {
+      // Stop at the first clear point instead of letting the head or feet tunnel
+      // through a solid block during a fast jump or fall.
+      let safeY = previousY;
+      let blockedY = nextY;
+      for (let iteration = 0; iteration < 14; iteration += 1) {
+        const middleY = (safeY + blockedY) * 0.5;
+        if (this.isBlocked(this.position.x, this.position.z, middleY - PLAYER_GROUND_OFFSET)) {
+          blockedY = middleY;
+        } else {
+          safeY = middleY;
+        }
+      }
+      this.position.y = safeY;
+      this.verticalVelocity = 0;
+      this.gliding = false;
+    } else {
+      this.position.y = nextY;
+    }
+
     if (this.position.y < currentFloor) {
       this.position.y = currentFloor;
       this.verticalVelocity = 0;
@@ -214,13 +243,53 @@ export class PlayerController {
   }
 
   restore(value: { x: number; y: number; z: number; yaw: number; pitch: number }): void {
-    this.position.set(value.x, value.y, value.z);
+    this.position.set(
+      THREE.MathUtils.clamp(value.x, -WORLD_RADIUS + 1, WORLD_RADIUS - 1),
+      value.y,
+      THREE.MathUtils.clamp(value.z, -WORLD_RADIUS + 1, WORLD_RADIUS - 1),
+    );
+    this.recoverFromBlockedPosition();
     this.yaw = value.yaw;
     this.pitch = value.pitch;
     this.verticalVelocity = 0;
     this.gliding = false;
     this.clampPitch();
     this.syncCamera();
+  }
+
+  private recoverFromBlockedPosition(): void {
+    const blockedAt = (x: number, y: number, z: number) =>
+      this.isBlocked(x, z, y - PLAYER_GROUND_OFFSET);
+    if (!blockedAt(this.position.x, this.position.y, this.position.z)) return;
+
+    const originX = this.position.x;
+    const originZ = this.position.z;
+    // Prefer the nearest clear patch of ground instead of leaving a loaded player
+    // embedded in a tree, a placed cube or a ceiling.
+    for (let radius = 0.5; radius <= WORLD_RADIUS * 2; radius += 0.5) {
+      for (let sample = 0; sample < 16; sample += 1) {
+        const angle = (sample / 16) * Math.PI * 2;
+        const x = THREE.MathUtils.clamp(originX + Math.cos(angle) * radius, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
+        const z = THREE.MathUtils.clamp(originZ + Math.sin(angle) * radius, -WORLD_RADIUS + 1, WORLD_RADIUS - 1);
+        const y = this.surfaceHeight(x, z) + PLAYER_STANDING_HEIGHT;
+        if (!blockedAt(x, y, z)) {
+          this.position.set(x, y, z);
+          return;
+        }
+      }
+    }
+
+    // If the surrounding ground is enclosed, try rising above the obstruction.
+    for (let lift = 0.25; lift <= 12; lift += 0.25) {
+      const y = this.position.y + lift;
+      if (!blockedAt(originX, y, originZ)) {
+        this.position.y = y;
+        return;
+      }
+    }
+
+    // The generated starting meadow is intentionally kept clear.
+    this.position.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
   }
 
   private clampPitch(): void {
