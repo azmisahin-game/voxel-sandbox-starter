@@ -34,7 +34,10 @@ describe('Rapier character physics', () => {
       { x: 1, y: 2, z: 0, type: 'stone' },
     );
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
-    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    // The controller must first establish floor contact before autostep can activate.
+    const settled = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 0, y: -0.08, z: 0 });
+    expect(settled.grounded).toBe(true);
+    const result = physics.move(settled.position, { x: 1, y: -0.03, z: 0 });
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
     expect(result.position.y).toBeCloseTo(2.15, 1);
