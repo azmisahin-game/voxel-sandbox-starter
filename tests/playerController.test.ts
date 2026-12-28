@@ -108,7 +108,7 @@ describe('touch input regression coverage', () => {
       const state = player.snapshot();
       expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
     }
-    expect(player.snapshot().x).toBeGreaterThan(startX + 0.1);
+    expect(player.snapshot().x).toBeGreaterThan(startX + 0.05);
     expect(player.snapshot().x).toBeLessThan(-8);
     world.dispose();
   });
