@@ -23,7 +23,7 @@ describe('Rapier character physics', () => {
       { x: 1, y: 1, z: 0, type: 'stone' },
       { x: 1, y: 2, z: 0, type: 'stone' },
     );
-    physics = await RapierCharacterPhysics.create(blocks);
+    physics = await RapierCharacterPhysics.create(blocks,() => 0);
     expect(physics.colliderCount).toBe(2);
   });
 
@@ -33,7 +33,7 @@ describe('Rapier character physics', () => {
       { x: 1, y: 1, z: 0, type: 'stone' },
       { x: 1, y: 2, z: 0, type: 'stone' },
     );
-    physics = await RapierCharacterPhysics.create(blocks);
+    physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
@@ -43,7 +43,7 @@ describe('Rapier character physics', () => {
   it('steps onto a single block from the ground without snagging on its edge', async () => {
     const blocks = makeFloor();
     blocks.push({ x: 1, y: 1, z: 0, type: 'stone' });
-    physics = await RapierCharacterPhysics.create(blocks);
+    physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeGreaterThan(0.65);
@@ -53,14 +53,14 @@ describe('Rapier character physics', () => {
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];
-    physics = await RapierCharacterPhysics.create(blocks);
+    physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const blocked = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
     expect(blocked.position.x).toBeLessThan(0.3);
 
     physics.syncWorldChanges(
       { reset: false, revision: 2, columns: [{ x: 1, z: 0 }] },
       [],
-      (chunkX, chunkZ) => floor.filter(block => Math.floor(block.x / 8) === chunkX && Math.floor(block.z / 8) === chunkZ),
+      (chunkX, chunkZ) => floor.filter(block => Math.floor((block.x + 19) / 8) === chunkX && Math.floor((block.z + 19) / 8) === chunkZ),
     );
     expect(physics.colliderCount).toBe(1);
     const open = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });

@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
-import { collisionChunkCoordinate, collisionChunkKey } from './collisionChunks';
+import { collisionChunkCoordinate, collisionChunkKey, collisionChunkStart } from './collisionChunks';
 import type { BlockRecord } from './worldData';
 
 type RapierWorld = InstanceType<typeof RAPIER.World>;
@@ -31,9 +31,10 @@ export class RapierCharacterPhysics {
     private readonly physicsWorld: RapierWorld,
     private readonly characterController: RapierController,
     private readonly characterCollider: RapierCollider,
+    private readonly surfaceHeightAt: (x: number, z: number) => number,
   ) {}
 
-  static async create(blocks: BlockRecord[]): Promise<RapierCharacterPhysics> {
+  static async create(blocks: BlockRecord[], surfaceHeightAt: (x: number, z: number) => number = () => Number.NEGATIVE_INFINITY): Promise<RapierCharacterPhysics> {
     initialization ??= RAPIER.init();
     await initialization;
 
@@ -50,7 +51,7 @@ export class RapierCharacterPhysics {
     const characterCollider = physicsWorld.createCollider(
       RAPIER.ColliderDesc.capsule(capsuleHalfHeight, PLAYER_COLLISION_RADIUS),
     );
-    const physics = new RapierCharacterPhysics(physicsWorld, characterController, characterCollider);
+    const physics = new RapierCharacterPhysics(physicsWorld, characterController, characterCollider, surfaceHeightAt);
     physics.rebuildAll(blocks);
     return physics;
   }
@@ -157,6 +158,8 @@ export class RapierCharacterPhysics {
     const segments = new Map<string, VerticalSegment>();
     for (const [column, rawLevels] of levelsByColumn) {
       const levels = Array.from(new Set(rawLevels)).sort((a, b) => a - b);
+      const columnCoordinates = column.split(',').map(Number);
+      const surfaceY = this.surfaceHeightAt(columnCoordinates[0]!, columnCoordinates[1]!);
       if (levels.length === 0) continue;
       let startY = levels[0]!;
       let endY = startY;
@@ -171,7 +174,8 @@ export class RapierCharacterPhysics {
       };
       for (let index = 1; index < levels.length; index += 1) {
         const level = levels[index]!;
-        if (level === endY + 1) {
+        const startsPlacedStructure = endY === surfaceY && level === surfaceY + 1;
+        if (level === endY + 1 && !startsPlacedStructure) {
           endY = level;
         } else {
           addSegment();

@@ -111,7 +111,7 @@ for(let index=0;index<7;index++) {
 }
 
 const world=new BlockWorld(scene);
-const playerPhysics=await RapierCharacterPhysics.create(world.serialize());
+const playerPhysics=await RapierCharacterPhysics.create(world.serialize(),(x,z)=>world.surfaceHeight(x,z));
 world.consumeCollisionChanges();
 let physicsCollisionRevision=world.collisionRevision;
 const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));

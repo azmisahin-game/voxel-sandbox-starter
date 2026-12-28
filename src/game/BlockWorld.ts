@@ -3,7 +3,7 @@ import { BLOCK_TYPES, type BlockType } from './blockTypes';
 import { blockKey, type BlockRecord } from './worldData';
 import { biomeAt, hash2D, terrainHeight, WORLD_RADIUS } from './terrain';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
-import { PHYSICS_COLLISION_CHUNK_SIZE } from './collisionChunks';
+import { PHYSICS_COLLISION_CHUNK_SIZE, collisionChunkStart } from './collisionChunks';
 
 export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
@@ -37,8 +37,8 @@ export class BlockWorld {
 
   collisionChunkRecords(chunkX: number, chunkZ: number): BlockRecord[] {
     const records: BlockRecord[] = [];
-    const minX = chunkX * PHYSICS_COLLISION_CHUNK_SIZE;
-    const minZ = chunkZ * PHYSICS_COLLISION_CHUNK_SIZE;
+    const minX = collisionChunkStart(chunkX);
+    const minZ = collisionChunkStart(chunkZ);
     const maxX = minX + PHYSICS_COLLISION_CHUNK_SIZE - 1;
     const maxZ = minZ + PHYSICS_COLLISION_CHUNK_SIZE - 1;
     for (let x = minX; x <= maxX; x += 1) {
