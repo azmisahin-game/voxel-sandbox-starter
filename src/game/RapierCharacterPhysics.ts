@@ -112,7 +112,9 @@ export class RapierCharacterPhysics {
     const rejectedX = horizontalDelta.x - horizontal.movement.x;
     const rejectedZ = horizontalDelta.z - horizontal.movement.z;
     const rejectedHorizontal = Math.hypot(rejectedX, rejectedZ);
-    const horizontalBlocked = wantedHorizontal > 0.001 && rejectedHorizontal > 0.002;
+    const horizontalBlocked = wantedHorizontal > 0.001
+      && rejectedHorizontal > 0.003
+      && movedHorizontal < wantedHorizontal * 0.82;
     const horizontalBlockNormal = horizontalBlocked
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
@@ -173,6 +175,11 @@ export class RapierCharacterPhysics {
         z: capsuleCenter.z + horizontal.movement.z,
       };
       vertical = moveOnce(horizontalCenter, { x: 0, y: desired.y, z: 0 });
+      // Rapier can return a tiny positive separation correction while grounded.
+      // Reapplying that epsilon every frame slowly lifts the camera, so absorb it.
+      if (groundedBefore && vertical.grounded && Math.abs(vertical.movement.y) < 0.002) {
+        vertical.movement.y = 0;
+      }
     }
 
     const finalCenter = {

@@ -143,6 +143,17 @@ describe('Rapier character physics', () => {
     expect(largestCameraStep).toBeLessThan(0.002);
     expect(camera.position.distanceTo(settledCamera)).toBeLessThan(0.002);
     expect(player.isMoving).toBe(false);
+
+    // The player must still be able to slide along the wall and then walk away.
+    player.setJoystick(1, 1);
+    for (let frame = 0; frame < 30; frame += 1) player.update(1 / 60);
+    const slidPosition = player.snapshot();
+    expect(slidPosition.x).toBeGreaterThan(finalPosition.x + 0.1);
+    expect(Math.abs(slidPosition.z - finalPosition.z)).toBeLessThan(0.02);
+
+    player.setJoystick(0, -1);
+    for (let frame = 0; frame < 30; frame += 1) player.update(1 / 60);
+    expect(player.snapshot().z).toBeGreaterThan(slidPosition.z + 0.1);
   });
 
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {
