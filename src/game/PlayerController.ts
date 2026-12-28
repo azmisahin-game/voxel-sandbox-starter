@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WORLD_RADIUS } from './terrain';
-import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT } from './playerBounds';
+import { PLAYER_GROUND_OFFSET, PLAYER_GROUND_CLEARANCE, PLAYER_STANDING_HEIGHT, PLAYER_CAMERA_FOCUS_OFFSET } from './playerBounds';
 
 export class PlayerController {
   private readonly keys = new Set<string>();
@@ -300,7 +300,7 @@ export class PlayerController {
   private syncCamera(): void {
     // A shoulder camera keeps the avatar out of the center reticle while
     // preserving the familiar orbit controls of a third-person sandbox.
-    const focus = new THREE.Vector3(this.position.x, this.position.y - 0.78, this.position.z);
+    const focus = new THREE.Vector3(this.position.x, this.position.y - PLAYER_CAMERA_FOCUS_OFFSET, this.position.z);
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const aim = focus.clone().addScaledVector(forward, 2.35);
