@@ -126,8 +126,6 @@ export class RapierCharacterPhysics {
     if (groundedBefore && desired.y <= 0.02 && blockedByObstacle) {
       const maxStepHeight = 1.05;
       const raised = moveOnce(capsuleCenter, { x: 0, y: maxStepHeight, z: 0 });
-      const debugStep = Math.abs(position.x) < 0.001 && Math.abs(position.z) < 0.001 && Math.abs(desired.x - 1) < 0.001;
-      if (debugStep) console.log('STEP_RAISED', JSON.stringify({ raised, maxStepHeight, blockedByObstacle, horizontal }));
       if (!raised.ceilingHit && raised.movement.y >= maxStepHeight - 0.04) {
         const raisedCenter = {
           x: capsuleCenter.x + raised.movement.x,
@@ -135,7 +133,6 @@ export class RapierCharacterPhysics {
           z: capsuleCenter.z + raised.movement.z,
         };
         const crossed = moveOnce(raisedCenter, horizontalDelta);
-        if (debugStep) console.log('STEP_CROSSED', JSON.stringify({ raisedCenter, crossed, horizontalDelta }));
         const crossedCenter = {
           x: raisedCenter.x + crossed.movement.x,
           y: raisedCenter.y + crossed.movement.y,
@@ -145,8 +142,7 @@ export class RapierCharacterPhysics {
         const enoughHorizontalClearance = crossedHorizontal >= wantedHorizontal * 0.82;
         if (enoughHorizontalClearance) {
           const landed = moveOnce(crossedCenter, { x: 0, y: -(maxStepHeight + 0.22), z: 0 });
-          if (debugStep) console.log('STEP_LANDED', JSON.stringify({ crossedCenter, landed, enoughHorizontalClearance, crossedHorizontal }));
-          if (landed.grounded && landed.movement.y < -0.04) {
+          if (landed.grounded) {
             const finalPosition = {
               x: position.x + raised.movement.x + crossed.movement.x + landed.movement.x,
               y: position.y + raised.movement.y + crossed.movement.y + landed.movement.y,

@@ -79,7 +79,6 @@ describe('Rapier character physics', () => {
     blocks.push({ x: 1, y: 1, z: 0, type: 'stone' });
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
     const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
-    console.log('SINGLE_STEP_RESULT', JSON.stringify(result));
     expect(result.grounded).toBe(true);
     expect(result.horizontalBlocked).toBe(false);
     expect(result.position.x).toBeGreaterThan(0.65);
