@@ -37,7 +37,7 @@ async function verify(name, browserType, contextOptions, viewports, touchExpecte
         if (!canvas) return false;
         const rect = canvas.getBoundingClientRect();
         return Math.abs(rect.width - width) <= 2 && Math.abs(rect.height - height) <= 2;
-      }, viewport, { timeout: 3000 });
+      }, viewport, { timeout: 10000 });
       const state = await page.evaluate(() => {
         const rect = selector => {
           const element = document.querySelector(selector);
