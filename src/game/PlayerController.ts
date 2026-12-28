@@ -243,7 +243,7 @@ export class PlayerController {
         x: desiredMoveX,
         y: this.verticalVelocity * dt,
         z: desiredMoveZ,
-      });
+      }, wasGrounded);
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;
       if (result.ceilingHit) {

@@ -34,10 +34,7 @@ describe('Rapier character physics', () => {
       { x: 1, y: 2, z: 0, type: 'stone' },
     );
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
-    // The controller must first establish floor contact before autostep can activate.
-    const settled = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 0, y: -0.08, z: 0 });
-    expect(settled.grounded).toBe(true);
-    const result = physics.move(settled.position, { x: 1, y: -0.03, z: 0 });
+    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeLessThan(0.25);
     expect(result.position.y).toBeCloseTo(2.15, 1);
@@ -47,7 +44,7 @@ describe('Rapier character physics', () => {
     const blocks = makeFloor();
     blocks.push({ x: 1, y: 1, z: 0, type: 'stone' });
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
-    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    const result = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
     expect(result.grounded).toBe(true);
     expect(result.position.x).toBeGreaterThan(0.65);
     expect(result.position.y).toBeGreaterThan(2.8);
@@ -57,7 +54,7 @@ describe('Rapier character physics', () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];
     physics = await RapierCharacterPhysics.create(blocks,() => 0);
-    const blocked = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 });
+    const blocked = physics.move({ x: 0, y: 2.15, z: 0 }, { x: 1, y: -0.03, z: 0 }, true);
     expect(blocked.position.x).toBeLessThan(0.3);
 
     physics.syncWorldChanges(

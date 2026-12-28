@@ -62,30 +62,86 @@ export class RapierCharacterPhysics {
     return count;
   }
 
-  move(position: CharacterPosition, desired: CharacterPosition): CharacterMoveResult {
+  move(position: CharacterPosition, desired: CharacterPosition, groundedBefore = false): CharacterMoveResult {
     const capsuleCenter = {
       x: position.x,
       y: position.y - PLAYER_GROUND_OFFSET + PLAYER_BODY_HEIGHT / 2,
       z: position.z,
     };
-    this.characterCollider.setTranslation(capsuleCenter);
-    this.characterController.computeColliderMovement(this.characterCollider, desired);
-    const movement = this.characterController.computedMovement();
-    const corrected = { x: movement.x, y: movement.y, z: movement.z };
-    this.characterCollider.setTranslation({
-      x: capsuleCenter.x + corrected.x,
-      y: capsuleCenter.y + corrected.y,
-      z: capsuleCenter.z + corrected.z,
-    });
+    const moveOnce = (
+      origin: CharacterPosition,
+      delta: CharacterPosition,
+    ): { movement: CharacterPosition; grounded: boolean; ceilingHit: boolean } => {
+      this.characterCollider.setTranslation(origin);
+      this.characterController.computeColliderMovement(this.characterCollider, delta);
+      const movement = this.characterController.computedMovement();
+      return {
+        movement: { x: movement.x, y: movement.y, z: movement.z },
+        grounded: this.characterController.computedGrounded(),
+        ceilingHit: delta.y > 0.001 && movement.y < delta.y - 0.002,
+      };
+    };
+    const base = moveOnce(capsuleCenter, desired);
+    const wantedHorizontal = Math.hypot(desired.x, desired.z);
+    const movedHorizontal = Math.hypot(base.movement.x, base.movement.z);
+    const blockedByObstacle = wantedHorizontal > 0.04 && movedHorizontal < wantedHorizontal - 0.025;
 
+    // Native autostep is kept enabled, but on grounded movement we also use a
+    // deterministic three-part step when Rapier's normal sweep stops at a ledge.
+    // This path is never attempted while airborne, and it still uses Rapier
+    // collision queries for the ceiling, side walls and landing surface.
+    if (groundedBefore && desired.y <= 0.02 && blockedByObstacle) {
+      const maxStepHeight = 1.1;
+      const raised = moveOnce(capsuleCenter, { x: 0, y: maxStepHeight, z: 0 });
+      if (!raised.ceilingHit && raised.movement.y >= maxStepHeight - 0.04) {
+        const raisedCenter = {
+          x: capsuleCenter.x + raised.movement.x,
+          y: capsuleCenter.y + raised.movement.y,
+          z: capsuleCenter.z + raised.movement.z,
+        };
+        const crossed = moveOnce(raisedCenter, { x: desired.x, y: 0, z: desired.z });
+        const crossedCenter = {
+          x: raisedCenter.x + crossed.movement.x,
+          y: raisedCenter.y + crossed.movement.y,
+          z: raisedCenter.z + crossed.movement.z,
+        };
+        const crossedHorizontal = Math.hypot(crossed.movement.x, crossed.movement.z);
+        const enoughHorizontalClearance = crossedHorizontal >= wantedHorizontal * 0.82;
+        if (enoughHorizontalClearance) {
+          const landed = moveOnce(crossedCenter, { x: 0, y: -(maxStepHeight + 0.22), z: 0 });
+          if (landed.grounded && landed.movement.y < -0.04) {
+            const finalPosition = {
+              x: position.x + raised.movement.x + crossed.movement.x + landed.movement.x,
+              y: position.y + raised.movement.y + crossed.movement.y + landed.movement.y,
+              z: position.z + raised.movement.z + crossed.movement.z + landed.movement.z,
+            };
+            const stepUp = finalPosition.y - position.y;
+            if (stepUp > 0.45 && stepUp <= 1.1) {
+              this.characterCollider.setTranslation({
+                x: capsuleCenter.x + finalPosition.x - position.x,
+                y: capsuleCenter.y + finalPosition.y - position.y,
+                z: capsuleCenter.z + finalPosition.z - position.z,
+              });
+              return { position: finalPosition, grounded: true, ceilingHit: false };
+            }
+          }
+        }
+      }
+    }
+
+    this.characterCollider.setTranslation({
+      x: capsuleCenter.x + base.movement.x,
+      y: capsuleCenter.y + base.movement.y,
+      z: capsuleCenter.z + base.movement.z,
+    });
     return {
       position: {
-        x: position.x + corrected.x,
-        y: position.y + corrected.y,
-        z: position.z + corrected.z,
+        x: position.x + base.movement.x,
+        y: position.y + base.movement.y,
+        z: position.z + base.movement.z,
       },
-      grounded: this.characterController.computedGrounded(),
-      ceilingHit: desired.y > 0.001 && corrected.y < desired.y - 0.002,
+      grounded: base.grounded,
+      ceilingHit: base.ceilingHit,
     };
   }
 
