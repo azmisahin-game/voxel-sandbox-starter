@@ -157,7 +157,7 @@ export class PlayerController {
 
     const floor = this.surfaceHeight(this.position.x, this.position.z) + 2.15;
     if (this.jumpQueued && this.position.y <= floor + 0.04) {
-      this.verticalVelocity = 5.2;
+      this.verticalVelocity = 6.2;
       this.jumpEvent = true;
     }
     const jumpRequested = this.jumpQueued;
@@ -174,7 +174,7 @@ export class PlayerController {
       const s = side / Math.max(1, travelLength);
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
-      const speed = this.gliding ? 5.35 : this.keys.has('shift') ? 6.3 : 4.2;
+      const speed = this.gliding ? 5.6 : this.keys.has('shift') ? 6.8 : 4.6;
       const dx = (-sin * f + cos * s) * speed * dt;
       const dz = (-cos * f - sin * s) * speed * dt;
       const oldGround = this.surfaceHeight(this.position.x, this.position.z);
