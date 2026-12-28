@@ -32,7 +32,9 @@ describe('player block collision',()=>{
     const z=3;
     const feetY=world.surfaceHeight(x,z)+0.5;
     expect(world.isPlayerBlocked(x,z,feetY)).toBe(true);
-    expect(world.isPlayerBlocked(x,z,feetY+2.8)).toBe(false);
+    const leaf=world.serialize().find(block=>block.type==='leaves'&&block.x===x+1&&block.z===z);
+    expect(leaf).toBeDefined();
+    expect(world.isPlayerBlocked(leaf!.x,leaf!.z,leaf!.y-0.25)).toBe(false);
   });
 
   it('uses the shared player ground offset when checking saved positions',()=>{

@@ -52,6 +52,7 @@ try {
     const hasPlayerOverlap = state => {
       const feet = state.y - 1.65;
       return worldSnapshot.blocks.some(block =>
+        block.type !== 'leaves' &&
         Math.abs(state.x - block.x) < 0.88 &&
         Math.abs(state.z - block.z) < 0.88 &&
         block.y + 0.5 > feet &&
