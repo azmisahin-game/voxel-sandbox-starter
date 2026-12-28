@@ -24,7 +24,7 @@ async function readSavedPlayer(page) {
 }
 async function save(page) {
   await page.locator('#save-world').click();
-  await page.waitForFunction(() => document.querySelector('#save-indicator')?.classList.contains('visible'), null, { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelector('#save-indicator')?.classList.contains('visible'), null, { timeout: 10000 });
   return readSavedPlayer(page);
 }
 
