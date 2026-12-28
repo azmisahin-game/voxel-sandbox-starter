@@ -112,13 +112,13 @@ export class RapierCharacterPhysics {
     const rejectedX = horizontalDelta.x - horizontal.movement.x;
     const rejectedZ = horizontalDelta.z - horizontal.movement.z;
     const rejectedHorizontal = Math.hypot(rejectedX, rejectedZ);
+    const movedHorizontal = Math.hypot(horizontal.movement.x, horizontal.movement.z);
     const horizontalBlocked = wantedHorizontal > 0.001
       && rejectedHorizontal > 0.003
       && movedHorizontal < wantedHorizontal * 0.82;
     const horizontalBlockNormal = horizontalBlocked
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
-    const movedHorizontal = Math.hypot(horizontal.movement.x, horizontal.movement.z);
     const blockedByObstacle = wantedHorizontal > 0.04 && movedHorizontal < wantedHorizontal - 0.025;
 
     // Native autostep is kept enabled; a grounded-only fallback helps clear
