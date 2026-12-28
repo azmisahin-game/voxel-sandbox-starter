@@ -21,6 +21,7 @@
       <p class="eyebrow">KENDİ KÜÇÜK DÜNYAN</p>
       <h1 id="game-title">Little <span>Realms</span></h1>
       <p class="intro">Karakterinle gökyüzünde süzül, kendi köşeni tasarla ve arkadaşlarınla keşfe çık.</p>
+      <div id="invite-welcome" class="invite-welcome" hidden><strong>✦ Sana bir oyun daveti geldi</strong><span>Bu bağlantı arkadaşının özel dünyasına götürür. Katılmak için mavi düğmeye dokun.</span></div>
       <div class="feature-row"><span>✦ Keşfet</span><span>🎨 Tasarla</span><span>🤝 Birlikte oyna</span></div>
       <div class="appearance-picker">
         <label for="appearance-outfit">Kıyafet tonu
@@ -43,10 +44,10 @@
           </select>
         </label>
       </div>
-      <button id="start-creative" class="primary-button" type="button">Arkadaşlarınla özel oda aç</button>
       <button id="join-invite" class="secondary-button" type="button" hidden>Davet bağlantısıyla katıl</button>
+      <button id="start-creative" class="primary-button" type="button">Arkadaşlarınla özel oda aç</button>
       <button id="start-solo" class="secondary-button" type="button">Tek başıma oyna</button>
-      <p class="small-note">Dört kişiye kadar özel oda kur. Arkadaşların yalnızca davet bağlantısıyla katılır. Sohbet ve sesli iletişim yok; bağlantıyı yalnızca tanıdığın kişilerle paylaş.</p>
+      <p id="start-note" class="small-note">Dört kişiye kadar özel oda kur. Arkadaşların yalnızca davet bağlantısıyla katılır. Sohbet ve sesli iletişim yok; bağlantıyı yalnızca tanıdığın kişilerle paylaş.</p>
       <div class="start-footer">
         <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
         <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
@@ -100,9 +101,9 @@
       <h2 id="help-title">Nasıl oynanır?</h2>
       <div class="help-grid">
         <p><b>Bilgisayar</b><br>WASD: yürü · Fare: karakterin çevresinde bak · Space: zıpla; havada basılı tut: pelerini açıp süzül</p>
-        <p><b>Android / iPad</b><br>Sol joystick: yürü · Ekranı sürükle: karakterin çevresinde bak · Zıpla düğmesini havada basılı tut: süzül</p>
-        <p><b>Blok kır</b><br>Sol tık veya Kır butonu</p>
-        <p><b>Blok koy</b><br>Sağ tık veya Koy butonu</p>
+        <p><b>Android / iPad</b><br>Sol alttaki daireyi sürükle: yürü · Dünyanın boş bir yerine parmağını koyup sürükle: kamerayı çevir · Zıpla’ya bas; havadayken basılı tut: süzül</p>
+        <p><b>Blok kır</b><br>Ortadaki nişangâhı bloğa getir ve Kır düğmesine basılı tut. Bilgisayarda sol tık.</p>
+        <p><b>Blok koy</b><br>Nişangâhı bir bloğun yüzüne getir ve Koy düğmesine dokun. Bilgisayarda sağ tık veya E.</p>
         <p><b>Blok seç</b><br>1–9, 0, -, = tuşları veya alttaki çubuk</p>
         <p><b>Kaydet</b><br>Üst menüdeki Kaydet düğmesi</p>
       </div>
@@ -137,13 +138,13 @@
     <div id="toast" role="status" aria-live="polite"></div>
     <div id="hotbar" class="hotbar" hidden aria-label="Blok seçimi"></div>
     <div id="touch-controls" hidden>
-      <div id="joystick" class="joystick" aria-label="Hareket joystick'i">
-        <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div><span>HAREKET</span>
+      <div id="joystick" class="joystick" aria-label="Yürümek için sürükle">
+        <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div><span>YÜRÜ</span>
       </div>
       <div class="touch-actions">
-        <button id="touch-jump" class="touch-action jump-action" type="button">↟<small>Zıpla</small></button>
-        <button id="touch-break" class="touch-action" type="button">⛏<small>Kır</small></button>
-        <button id="touch-place" class="touch-action place-action" type="button">▣<small>Koy</small></button>
+        <button id="touch-jump" class="touch-action jump-action" type="button" aria-label="Zıpla; havadayken basılı tutarak süzül">↟<small>Zıpla / Süzül</small></button>
+        <button id="touch-break" class="touch-action" type="button" aria-label="Nişangâhtaki bloğu kır">⛏<small>Blok Kır</small></button>
+        <button id="touch-place" class="touch-action place-action" type="button" aria-label="Seçili bloğu nişangâhın gösterdiği yere koy">▣<small>Blok Koy</small></button>
       </div>
     </div>
     <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare kamera · Space zıpla; havada tut rüzgâr peleriniyle süzül · Sol tık kır · Sağ tık koy · 1–0, -, = blok seç</div>
