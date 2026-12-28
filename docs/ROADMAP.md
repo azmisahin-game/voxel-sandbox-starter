@@ -2,6 +2,19 @@
 
 Status is deliberately conservative. Code-only milestones may be marked complete while device acceptance remains unchecked.
 
+## Ürün yönüne göre sıradaki geliştirme sırası
+
+Ürün kimliği, teknik seçimler ve Atölye'nin işlevi için önce [OYUN-TASARIMI.md](OYUN-TASARIMI.md) okunmalıdır. Eski sürüm başlıkları tamamlanmış prototip geçmişini gösterir; bunlar tam oyun kalitesi veya fiziksel cihaz kabulü anlamına gelmez.
+
+1. **Hareket ve fizik:** Rapier 3D kinematik kapsül, sabit zaman adımı, eğim/basamak/iniş/duvar testleri ve kamera çarpışması.
+2. **Ana karakter:** Özgün GLB/rig, gerçek yürüyüş-koşu-zıplama-iniş animasyonları ve animasyon harmanlama.
+3. **İlk cilalı bölge:** Hibrit akıcı arazi, el yapımı çevre öğeleri, tutarlı stilize malzemeler ve mobil performans profili.
+4. **Oynanış döngüsü:** Envanter yığınları, kaynaklar, tarifler, NPC görevleri, görünür ödüller ve güvenilir kayıt.
+5. **Atölye entegrasyonu:** Çizimlerin kayıtlı dünya eşyası olarak çerçeveye yerleştirilmesi; ardından ayrı grid tabanlı mimari plan aracı.
+6. **Ses ve ortak oyun:** Konumsal ortam sesleri, özgün/lisanslı müzik, gerçek cihaz ve ayrı ağ kabul testleri.
+
+Önce tek bir küçük bölge ve tam bir görev/ödül döngüsü cilalanır. Bu dikey dilim keyifli ve kararlı olmadan yeni biyom veya büyük harita eklenmez.
+
 ## v0.1.0 — playable foundation
 
 - [x] Vite + TypeScript + Three.js project skeleton
