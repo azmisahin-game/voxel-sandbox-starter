@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
-import { collisionChunkCoordinate, collisionChunkKey, collisionChunkStart } from './collisionChunks';
+import { collisionChunkCoordinate, collisionChunkKey } from './collisionChunks';
 import type { BlockRecord } from './worldData';
 
 type RapierWorld = InstanceType<typeof RAPIER.World>;
