@@ -56,6 +56,20 @@ describe('touch input regression coverage', () => {
     expect(camera.position.distanceTo(released)).toBe(0);
   });
 
+  it('can jump over a one-block obstacle instead of colliding at ground height', () => {
+    installBrowserMocks();
+    const canvas = new EventTarget() as unknown as HTMLCanvasElement;
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(camera, canvas, () => 0, (_x, _z, feetY) => feetY < 1.5);
+    player.setJoystick(0, 1);
+    player.requestJump();
+
+    for (let frame = 0; frame < 30; frame += 1) player.update(0.02);
+
+    expect(player.snapshot().y).toBeGreaterThan(2.8);
+    expect(player.snapshot().x).toBeLessThan(-0.2);
+  });
+
   it('clears movement and camera input when the page becomes hidden', () => {
     const { browserWindow, browserDocument } = installBrowserMocks();
     const canvas = new EventTarget() as unknown as HTMLCanvasElement & { setPointerCapture: (id: number) => void };
