@@ -41,6 +41,7 @@ const guideDialog=$('#guide-dialog');
 const guideDialogText=$('#guide-dialog-text');
 const guideDialogClose=$('#guide-dialog-close') as HTMLButtonElement;
 const inviteJoinButton=$('#join-invite') as HTMLButtonElement;
+const inviteWelcome=$('#invite-welcome');
 const friendsInviteArea=$('#friends-invite-area');
 const friendsInviteLink=$('#friends-invite-link') as HTMLInputElement;
 const copyInviteButton=$('#copy-invite') as HTMLButtonElement;
@@ -179,11 +180,20 @@ const incomingInvite=(()=>{
     : null;
 })();
 inviteJoinButton.hidden=!incomingInvite;
+startScreen.classList.toggle('invite-mode',Boolean(incomingInvite));
+inviteWelcome.hidden=!incomingInvite;
+if(incomingInvite) {
+  ($('#start-creative') as HTMLButtonElement).hidden=true;
+  inviteJoinButton.textContent='Arkadaşımın dünyasına katıl';
+  inviteJoinButton.classList.remove('secondary-button');
+  inviteJoinButton.classList.add('primary-button');
+  $('#start-note').textContent='Oda sahibi oyundaysa hemen katılabilirsin. Oda kapalıysa arkadaşından oyunu yeniden açmasını iste; aynı davet bağlantısı kullanılabilir.';
+}
 
-function message(text:string):void {
+function message(text:string,duration=2200):void {
   toast.textContent=text; toast.classList.add('visible');
   window.clearTimeout(toastTimer);
-  toastTimer=window.setTimeout(()=>toast.classList.remove('visible'),2200);
+  toastTimer=window.setTimeout(()=>toast.classList.remove('visible'),duration);
 }
 function showSaveStatus(text:string):void {
   saveIndicator.textContent=text; saveIndicator.classList.add('visible');
@@ -377,7 +387,7 @@ function handleRoomMessage(event:RoomMessage):void {
     artStudio.setAuthorId(multiplayer.currentPlayerId);
     artStudio.loadStrokes([]);
     updateArtStudioControls();
-    friendsStatus.textContent='Özel odan hazır. Arkadaşların yalnızca davet bağlantısıyla katılabilir.';
+    friendsStatus.textContent='Özel odan hazır. Bu davet bağlantısını sakla; aynı bağlantıyı ileride de kullanabilirsin. Arkadaşların oda açıkken katılabilir.';
     if(typeof event.inviteUrl==='string') {
       friendsInviteLink.value=event.inviteUrl;
       friendsInviteArea.hidden=false;
@@ -514,7 +524,7 @@ function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=coarseInput;
   touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
-  message(touch?'Sol joystick ile yürü, ekranda sürükleyerek bak.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür.');
+  message(touch?'Sol alttaki daireyi sürükleyerek yürü. Dünyayı sürükleyerek bak; nişangâhı bloğa getirip Kır veya Koy düğmesine dokun.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür. Space ile zıpla; havadayken basılı tutarak süzül.',touch?6500:3600);
 }
 function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
