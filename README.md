@@ -41,12 +41,12 @@ Choose **Arkadaşlarınla özel oda aç** to create a room. Open **Oyuncular**, 
 
 Choose **Tek başıma oyna** for solo creative play. Block building remains part of both modes. Open **Atölye** while playing to draw on a shared canvas with the room, undo your own last stroke and save the result as PNG.
 
-The invitation URL is a bearer secret: anyone who receives the complete link can join until the host locks the room. The host can remove players or close the room.
+The invitation URL is a bearer secret: anyone who receives the complete link can join until the host locks the room. The host can remove players or close the room. The same invitation link is reused when the owner opens a new room again from the same browser profile. The room is not permanently online: the owner must open the game and create the room for friends to connect. Closing the owner’s browser pauses availability; it does not invalidate the saved link. Clearing browser site data or changing to a different browser profile may create a new invitation link.
 
 ## Controls
 
 - Windows: WASD to move, mouse to orbit, Space to jump and hold while airborne to glide, left-click to mine, right-click or E to place.
-- Android/iPad: left joystick to move, drag the world to orbit, hold the jump button while airborne to glide, and use the on-screen mine/place buttons. For Android, use current Chrome and reload the page after each published update.
+- Android/iPad: drag the lower-left joystick to walk, drag an empty part of the world to turn the camera, aim the center reticle at a block, then hold **Blok Kır** or tap **Blok Koy**. Tap **Zıpla**; keep holding it in the air to glide. The jump is tuned to clear one-block rises more easily. For Android, use current Chrome and reload the page after each published update.
 - Select construction materials using the hotbar; keyboard shortcuts are 1–9, 0, - and =.
 
 ## Development
