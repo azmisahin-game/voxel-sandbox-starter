@@ -3,6 +3,7 @@ import { isBlockType } from "./blockTypes";
 import { STAR_SHARD_SPOTS } from "./starShards";
 import { terrainHeight } from "./terrain";
 import { isArtStroke, MAX_SHARED_ART_STROKES, type ArtStroke } from "./artStudio";
+import { getOrCreatePrivateRoomCredentials } from "./privateRoomInvite";
 import type { CharacterAppearance } from "./CharacterAvatar";
 
 export const SAFE_PLAYER_NAMES = [
@@ -199,8 +200,13 @@ export class MultiplayerClient {
     this.appearance = safeAppearance(appearance) ? appearance : { palette: 0, hair: 0 };
     this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
     this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
-    this.privateRoomToken = randomId();
-    const roomId = `little-realms-private-${randomId()}`;
+    let credentialStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
+    try { credentialStorage = window.localStorage; } catch {
+      // A private browsing policy may disable local storage; the invitation still works for this session.
+    }
+    const credentials = getOrCreatePrivateRoomCredentials(credentialStorage);
+    this.privateRoomToken = credentials.token;
+    const roomId = credentials.roomId;
 
     const candidate = new Peer(roomId, PEER_OPTIONS);
     this.peer = candidate;
