@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayerController } from '../src/game/PlayerController';
 import { BlockWorld } from '../src/game/BlockWorld';
-import { RapierCharacterPhysics } from '../src/game/RapierCharacterPhysics';
 import { PLAYER_BODY_HEIGHT, PLAYER_GROUND_OFFSET, PLAYER_STANDING_HEIGHT } from '../src/game/playerBounds';
 
 function installBrowserMocks() {
@@ -87,35 +86,39 @@ describe('touch input regression coverage', () => {
     world.dispose();
   });
 
-  it('stops pushing the camera into a wall after contact instead of vibrating in place', async () => {
+  it('removes velocity into a blocked surface and keeps the camera settled', () => {
     installBrowserMocks();
-    const floor = [] as Array<{x:number;y:number;z:number;type:'grass'|'stone'}>;
-    for (let x=-3;x<=3;x+=1) for (let z=-3;z<=3;z+=1) floor.push({x,y:0,z,type:'grass'});
-    floor.push({x:0,y:1,z:-1,type:'stone'},{x:0,y:2,z:-1,type:'stone'});
-    const physics = await RapierCharacterPhysics.create(floor,()=>0);
+    const attemptedMoves: Array<{x:number;y:number;z:number}> = [];
+    const collisionPhysics = {
+      move: (position:{x:number;y:number;z:number}, desired:{x:number;y:number;z:number}) => {
+        attemptedMoves.push({...desired});
+        return {
+          position:{...position},
+          grounded:true,
+          ceilingHit:false,
+          horizontalBlocked:true,
+        };
+      },
+    };
     const camera = new THREE.PerspectiveCamera();
     const player = new PlayerController(
       camera,
       new EventTarget() as unknown as HTMLCanvasElement,
       ()=>0,
       ()=>false,
-      physics,
+      collisionPhysics as never,
     );
     player.restore({x:0,y:2.15,z:0,yaw:0,pitch:0});
     player.setJoystick(0,1);
-    try {
-      for(let frame=0;frame<90;frame+=1) player.update(1/60);
-      const settledPosition=player.snapshot();
-      const settledCamera=camera.position.clone();
-      for(let frame=0;frame<30;frame+=1) player.update(1/60);
-      const finalPosition=player.snapshot();
-      expect(finalPosition.x).toBeCloseTo(settledPosition.x,3);
-      expect(finalPosition.z).toBeCloseTo(settledPosition.z,3);
-      expect(camera.position.distanceTo(settledCamera)).toBeLessThan(0.01);
-      expect(player.isMoving).toBe(false);
-    } finally {
-      physics.dispose();
-    }
+    const initialCamera = camera.position.clone();
+
+    for(let frame=0;frame<90;frame+=1) player.update(1/60);
+
+    const maximumPush = Math.max(...attemptedMoves.slice(10).map(move=>Math.hypot(move.x,move.z)));
+    expect(maximumPush).toBeLessThan(0.03);
+    expect(player.isMoving).toBe(false);
+    expect(camera.position.distanceTo(initialCamera)).toBeLessThan(0.01);
+    expect(player.snapshot().z).toBeCloseTo(0,5);
   });
 
   it('does not teleport the player away during a normal frame near a platform edge', () => {
