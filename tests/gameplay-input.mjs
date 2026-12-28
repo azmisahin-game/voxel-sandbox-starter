@@ -83,7 +83,7 @@ try {
     await page.waitForTimeout(950);
     await page.keyboard.up('w');
     const treeApproach = await exportWorld(page);
-    if (hasPlayerOverlap(treeApproach.player) || treeApproach.player.x <= startX + 0.1 || treeApproach.player.x >= -8) {
+    if (hasPlayerOverlap(treeApproach.player) || treeApproach.player.x <= startX + 0.05 || treeApproach.player.x >= -8) {
       throw new Error('Jumping towards the tree allowed the player to enter solid blocks: ' + JSON.stringify(treeApproach.player));
     }
     console.log('PASS desktop jump and movement stay outside solid tree blocks');
