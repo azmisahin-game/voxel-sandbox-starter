@@ -26,6 +26,8 @@ describe('voxel block interactions',()=>{
       for(const [x,z] of [[-19,-19],[0,0],[19,19]]) {
         expect(world.surfaceHeight(x!,z!)).toBe(0);
       }
+      world.applyRemoteBlockEdit('place',{x:0,y:8,z:0,type:'grass'});
+      expect(world.surfaceHeight(0,0)).toBe(0);
       expect(world.surfaceHeight(25,25)).toBe(-3);
     } finally {
       world.dispose();
@@ -173,31 +175,37 @@ describe('voxel block interactions',()=>{
         world.applyRemoteBlockEdit('place',{x:10,y,z:10,type:'wood'});
       }
       world.applyRemoteBlockEdit('place',{x:11,y:3,z:10,type:'leaves'});
+      world.applyRemoteBlockEdit('place',{x:9,y:5,z:10,type:'leaves'});
 
       const wood=scene.children.find(item=>item.name==='blocks-wood') as THREE.InstancedMesh;
       const leaves=scene.children.find(item=>item.name==='blocks-leaves') as THREE.InstancedMesh;
       const stone=scene.children.find(item=>item.name==='blocks-stone') as THREE.InstancedMesh;
       expect(wood.count).toBe(4);
-      expect(leaves.count).toBe(1);
+      expect(leaves.count).toBe(2);
 
       const woodBefore=new THREE.Matrix4();
       const leafBefore=new THREE.Matrix4();
+      const topLeafBefore=new THREE.Matrix4();
       const stoneBefore=new THREE.Matrix4();
       const woodAfter=new THREE.Matrix4();
       const leafAfter=new THREE.Matrix4();
+      const topLeafAfter=new THREE.Matrix4();
       const stoneAfter=new THREE.Matrix4();
       wood.getMatrixAt(3,woodBefore);
       leaves.getMatrixAt(0,leafBefore);
+      leaves.getMatrixAt(1,topLeafBefore);
       stone.getMatrixAt(0,stoneBefore);
 
       expect(world.reactToTreeImpact(10,9,0,1,1000)).toBe(true);
       world.update(1016,0.016);
       wood.getMatrixAt(3,woodAfter);
       leaves.getMatrixAt(0,leafAfter);
+      leaves.getMatrixAt(1,topLeafAfter);
       stone.getMatrixAt(0,stoneAfter);
 
       expect(woodAfter.equals(woodBefore)).toBe(false);
       expect(leafAfter.equals(leafBefore)).toBe(false);
+      expect(topLeafAfter.equals(topLeafBefore)).toBe(false);
       expect(stoneAfter.equals(stoneBefore)).toBe(true);
     } finally {
       world.dispose();

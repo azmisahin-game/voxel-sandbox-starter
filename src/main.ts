@@ -170,6 +170,17 @@ localAvatar.setPose(player.snapshot(),0.4);
 
 // First-person build tool: a forearm and the currently selected voxel attached to the camera.
 const heldBlockView=new THREE.Group();
+let heldActionAt=Number.NEGATIVE_INFINITY;
+function swingHeldBlock():void {
+  heldActionAt=performance.now();
+}
+function updateHeldBlockSwing(timeMs:number):void {
+  const elapsed=timeMs-heldActionAt;
+  const swing=elapsed>=0&&elapsed<230?Math.sin((elapsed/230)*Math.PI):0;
+  heldBlockView.rotation.x=-0.38*swing;
+  heldBlockView.rotation.z=0.14*swing;
+  heldBlockView.position.y=-0.07*swing;
+}
 const heldArmMaterial=new THREE.MeshStandardMaterial({color:0x4b7891,roughness:0.86});
 const heldBlockMaterial=new THREE.MeshStandardMaterial({
   color:BLOCK_TYPES.find(block=>block.id===DEFAULT_BLOCK)?.color??0x78b85b,
@@ -651,6 +662,7 @@ function breakBlock():void {
   if(broken) {
     multiplayer.editBlock('remove',broken);
     audio.play('break');
+    swingHeldBlock();
     message(`${BLOCK_TYPES.find(block=>block.id===broken.type)?.name??'Blok'} kırıldı`);
   }
 }
@@ -659,6 +671,7 @@ function placeBlock():void {
   if(placed) {
     multiplayer.editBlock('place',placed);
     audio.play('place');
+    swingHeldBlock();
     const item=BLOCK_TYPES.find(block=>block.id===selectedBlock);
     if(item) showSaveStatus(`${item.name} yerleştirildi`);
   }
@@ -1102,6 +1115,7 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
+    updateHeldBlockSwing(now);
     const flying=player.isFlying;
     if(flying!==lastFlightUiState) {
       if(lastFlightUiState===false&&flying) message('Rüzgâr pelerinini açtın. Gökyüzü seni bekliyor!');

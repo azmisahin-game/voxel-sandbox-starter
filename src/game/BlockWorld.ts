@@ -228,7 +228,9 @@ export class BlockWorld {
       let best:{root:typeof roots[number];distance:number}|null=null;
       for(const root of roots) {
         const dx=Math.abs(block.x-root.x); const dz=Math.abs(block.z-root.z);
-        if(dx>2||dz>2||block.y<root.y+1||block.y>root.y+3) continue;
+        // Include leaves at the crown of taller player-built trunks, not only
+        // foliage beside the lower half of the trunk.
+        if(dx>2||dz>2||block.y<root.y+1||block.y>root.y+6) continue;
         const distance=dx*dx+dz*dz;
         if(!best||distance<best.distance) best={root,distance};
       }
@@ -358,15 +360,15 @@ export class BlockWorld {
   surfaceHeight(x:number,z:number):number {
     const column=this.blocksByColumn.get(collisionColumnKey(Math.round(x),Math.round(z)));
     if(!column) return -3;
-    let highest=Number.NEGATIVE_INFINITY;
+    let ground=Number.POSITIVE_INFINITY;
     for(const block of column.values()) {
-      // Ground reference comes from terrain surfaces only. Roofs and player-built
-      // blocks must never be mistaken for the floor when restoring the player.
+      // The original terrain surface is the lowest surface block in this column.
+      // A player-built grassy roof or tower must not redefine the ground height.
       if(block.type==='grass'||block.type==='sand'||block.type==='snow') {
-        highest=Math.max(highest,block.y);
+        ground=Math.min(ground,block.y);
       }
     }
-    return Number.isFinite(highest)?highest:-3;
+    return Number.isFinite(ground)?ground:-3;
   }
 
   /** Test the player's full body volume against every solid block it overlaps. */
