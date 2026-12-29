@@ -77,12 +77,19 @@ try {
     if (poweredAirborne.y < flightStart.y + minimumFlightGain) {
       throw new Error('R + Space did not gain enough flight altitude: ' + JSON.stringify({ flightStart, poweredAirborne, minimumFlightGain }));
     }
+    // Exporting the airborne snapshot focuses the export button; restore the
+    // gameplay canvas before sending the descend command to the real key handler.
+    await page.locator('#game-canvas').focus();
     await page.keyboard.down('c');
-    await page.waitForTimeout(1300);
+    await page.waitForTimeout(3200);
     await page.keyboard.up('c');
     await page.waitForTimeout(120);
     const flightLanded = await save(page);
-    if (Math.abs(flightLanded.y - flightStart.y) > 0.24) throw new Error('Desktop flight did not land back on the platform: ' + JSON.stringify(flightLanded));
+    if (flightLanded.y > poweredAirborne.y - 1.5
+      || Math.abs(flightLanded.y - flightStart.y) > 0.24) {
+      throw new Error('Desktop flight did not descend and land on the platform: '
+        + JSON.stringify({ flightStart, poweredAirborne, flightLanded }));
+    }
     console.log('PASS desktop powered flight, lift and controlled landing');
     await page.locator('#import-file').setInputFiles({
       name: 'restore-original-world.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),

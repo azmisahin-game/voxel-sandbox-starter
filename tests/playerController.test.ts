@@ -362,6 +362,26 @@ describe('touch input regression coverage', () => {
     expect(player.flightEnergyPercent).toBeGreaterThan(80);
   });
 
+  it('uses the C keyboard shortcut for powered-flight descent', () => {
+    const { browserWindow } = installBrowserMocks();
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+    );
+    player.restore({x:0,y:5,z:0,yaw:0,pitch:0});
+    expect(player.toggleFlight()).toBe(true);
+
+    browserWindow.dispatchEvent(pointer('keydown', {
+      key:'c', repeat:false, preventDefault:vi.fn(),
+    }));
+    for(let frame=0;frame<180&&player.isFlying;frame+=1) player.update(1/60);
+    browserWindow.dispatchEvent(pointer('keyup', {key:'c'}));
+
+    expect(player.isFlying).toBe(false);
+    expect(player.snapshot().y).toBeCloseTo(2.15,2);
+  });
+
   it('toggles powered flight from the R keyboard shortcut', () => {
     const { browserWindow } = installBrowserMocks();
     const player = new PlayerController(
