@@ -303,13 +303,17 @@ export class PlayerController {
           for (let index = this.horizontalContactNormals.length - 1; index >= 0; index -= 1) {
             const normal = this.horizontalContactNormals[index]!;
             const requestedIntoContact = targetVelocityX * normal.x + targetVelocityZ * normal.y;
-            if (requestedIntoContact < -0.15) {
-              this.horizontalContactNormals.splice(index, 1);
-              continue;
-            }
-            if (requestedIntoContact > 0) {
-              targetVelocityX -= normal.x * requestedIntoContact;
-              targetVelocityZ -= normal.y * requestedIntoContact;
+            if (requestedIntoContact < -0.15) this.horizontalContactNormals.splice(index, 1);
+          }
+          // Project repeatedly because two non-orthogonal corner normals can
+          // reintroduce an inward component when only one constraint is applied.
+          for (let pass = 0; pass < 4; pass += 1) {
+            for (const normal of this.horizontalContactNormals) {
+              const intoSurface = targetVelocityX * normal.x + targetVelocityZ * normal.y;
+              if (intoSurface > 0) {
+                targetVelocityX -= normal.x * intoSurface;
+                targetVelocityZ -= normal.y * intoSurface;
+              }
             }
           }
         }
@@ -405,9 +409,11 @@ export class PlayerController {
         }
         this.hasHorizontalContact = this.horizontalContactNormals.length > 0;
         this.horizontalContactNormal.copy(this.horizontalContactNormals[0] ?? new THREE.Vector2());
-        for (const normal of this.horizontalContactNormals) {
-          const intoSurface = this.horizontalVelocity.dot(normal);
-          if (intoSurface > 0) this.horizontalVelocity.addScaledVector(normal, -intoSurface);
+        for (let pass = 0; pass < 4; pass += 1) {
+          for (const normal of this.horizontalContactNormals) {
+            const intoSurface = this.horizontalVelocity.dot(normal);
+            if (intoSurface > 0) this.horizontalVelocity.addScaledVector(normal, -intoSurface);
+          }
         }
       }
       this.position.set(result.position.x, result.position.y, result.position.z);
