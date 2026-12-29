@@ -220,6 +220,29 @@ describe('touch input regression coverage', () => {
     world.dispose();
   });
 
+  it('cancels a queued jump when focus is lost or gameplay is paused', () => {
+    const { browserWindow } = installBrowserMocks();
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+    );
+    const startY = player.snapshot().y;
+
+    browserWindow.dispatchEvent(pointer('keydown', {
+      key: ' ', repeat: false, preventDefault: vi.fn(),
+    }));
+    browserWindow.dispatchEvent(new Event('blur'));
+    player.update(1 / 60);
+    expect(player.snapshot().y).toBeCloseTo(startY, 5);
+
+    player.requestJump();
+    player.setPaused(true);
+    player.setPaused(false);
+    player.update(1 / 60);
+    expect(player.snapshot().y).toBeCloseTo(startY, 5);
+  });
+
   it('clears movement and camera input when the page becomes hidden', () => {
     const { browserWindow, browserDocument } = installBrowserMocks();
     const canvas = new EventTarget() as unknown as HTMLCanvasElement & { setPointerCapture: (id: number) => void };

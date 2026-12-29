@@ -89,6 +89,7 @@ export class PlayerController {
     window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
     const clearInput = () => {
       this.keys.clear();
+      this.jumpQueued = false;
       this.glideHeld = false;
       this.descendHeld = false;
       this.lookPointer = null;
@@ -147,6 +148,7 @@ export class PlayerController {
     this.paused = paused;
     if (paused) {
       this.keys.clear();
+      this.jumpQueued = false;
       this.horizontalVelocity.set(0, 0);
       this.moveX = 0;
       this.moveY = 0;
