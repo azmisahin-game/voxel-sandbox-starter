@@ -27,6 +27,9 @@ export class PlayerController {
   private yaw = 0.4;
   private pitch = -0.18;
   private verticalVelocity = 0;
+  private flying = false;
+  private flightEnergy = 100;
+  private descendHeld = false;
   private jumpQueued = false;
   private jumpEvent = false;
   private glideHeld = false;
@@ -55,6 +58,14 @@ export class PlayerController {
     return this.gliding;
   }
 
+  get isFlying(): boolean {
+    return this.flying;
+  }
+
+  get flightEnergyPercent(): number {
+    return Math.round(this.flightEnergy);
+  }
+
   get isMoving(): boolean {
     return this.moving;
   }
@@ -65,12 +76,14 @@ export class PlayerController {
       const key = event.key.toLowerCase();
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) event.preventDefault();
       this.keys.add(key);
-      if (key === ' ' && !event.repeat) this.jumpQueued = true;
+      if (key === 'r' && !event.repeat) this.toggleFlight();
+      if (key === ' ' && !event.repeat && !this.flying) this.jumpQueued = true;
     });
     window.addEventListener('keyup', event => this.keys.delete(event.key.toLowerCase()));
     const clearInput = () => {
       this.keys.clear();
       this.glideHeld = false;
+      this.descendHeld = false;
       this.lookPointer = null;
       this.moveX = 0;
       this.moveY = 0;
@@ -131,6 +144,7 @@ export class PlayerController {
       this.moveX = 0;
       this.moveY = 0;
       this.glideHeld = false;
+      this.descendHeld = false;
       this.moving = false;
       this.wasHorizontallyBlocked = false;
       this.hasHorizontalContact = false;
@@ -145,7 +159,29 @@ export class PlayerController {
   }
 
   requestJump(): void {
-    this.jumpQueued = true;
+    if (!this.flying) this.jumpQueued = true;
+  }
+
+  /** Toggles powered flight. Holding the jump/glide input provides lift; C or the
+   * touch descend control adds downward thrust. Releasing lift gives a gentle descent. */
+  toggleFlight(): boolean {
+    if (this.paused) return false;
+    if (this.flying) {
+      this.flying = false;
+      this.gliding = false;
+      return false;
+    }
+    if (this.flightEnergy < 18) return false;
+
+    const floor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
+    const onGround = this.physics ? this.grounded : this.position.y <= floor + 0.04 && this.verticalVelocity <= 0;
+    this.flying = true;
+    this.gliding = false;
+    this.jumpQueued = false;
+    this.verticalVelocity = onGround ? 5.4 : Math.max(this.verticalVelocity, 1.8);
+    this.grounded = false;
+    this.jumpEvent = onGround;
+    return true;
   }
 
   consumeJumpEvent(): boolean {
@@ -168,6 +204,10 @@ export class PlayerController {
 
   setGlideHeld(held: boolean): void {
     this.glideHeld = held;
+  }
+
+  setDescendHeld(held: boolean): void {
+    this.descendHeld = held;
   }
 
   update(deltaSeconds: number): void {
@@ -212,7 +252,7 @@ export class PlayerController {
       const s = side / Math.max(1, travelLength);
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
-      const speed = this.gliding ? 5.6 : this.keys.has('shift') ? 6.8 : 4.6;
+      const speed = this.flying ? 7.2 : this.gliding ? 5.6 : this.keys.has('shift') ? 6.8 : 4.6;
       desiredMoveX = (-sin * f + cos * s) * speed * dt;
       desiredMoveZ = (-cos * f - sin * s) * speed * dt;
     }
@@ -259,13 +299,28 @@ export class PlayerController {
       }
     }
 
-    this.gliding = (this.glideHeld || this.keys.has(' '))
-      && !wasGrounded
-      && this.verticalVelocity < 5.3;
-    if (this.gliding) {
-      this.verticalVelocity = Math.max(this.verticalVelocity - 3.6 * dt, -1.15);
+    if (this.flying) {
+      const liftHeld = this.glideHeld || this.keys.has(' ');
+      const descendHeld = this.descendHeld || this.keys.has('c') || this.keys.has('control');
+      const targetVerticalSpeed = liftHeld ? 4.8 : descendHeld ? -3.8 : -0.65;
+      const response = liftHeld || descendHeld ? 6 : 3.2;
+      this.verticalVelocity = THREE.MathUtils.damp(this.verticalVelocity, targetVerticalSpeed, response, dt);
+      this.flightEnergy = Math.max(0, this.flightEnergy - 4.5 * dt);
+      this.gliding = false;
+      if (this.flightEnergy <= 0) {
+        this.flying = false;
+        this.gliding = true;
+        this.verticalVelocity = Math.min(this.verticalVelocity, -0.7);
+      }
     } else {
-      this.verticalVelocity -= 15 * dt;
+      this.gliding = (this.glideHeld || this.keys.has(' '))
+        && !wasGrounded
+        && this.verticalVelocity < 5.3;
+      if (this.gliding) {
+        this.verticalVelocity = Math.max(this.verticalVelocity - 3.6 * dt, -1.15);
+      } else {
+        this.verticalVelocity -= 15 * dt;
+      }
     }
 
     if (this.physics) {
@@ -303,6 +358,8 @@ export class PlayerController {
       } else if (result.grounded && this.verticalVelocity < 0) {
         this.verticalVelocity = 0;
         this.gliding = false;
+        this.flying = false;
+        this.descendHeld = false;
       }
     } else {
       const currentFloor = this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT;
@@ -322,6 +379,7 @@ export class PlayerController {
         this.position.y = safeY;
         this.verticalVelocity = 0;
         this.gliding = false;
+        this.flying = false;
       } else {
         this.position.y = nextY;
       }
@@ -329,10 +387,13 @@ export class PlayerController {
         this.position.y = currentFloor;
         this.verticalVelocity = 0;
         this.gliding = false;
+        this.flying = false;
+        this.descendHeld = false;
       }
       this.grounded = this.position.y <= currentFloor + 0.04 && this.verticalVelocity <= 0;
     }
     if (this.grounded && this.verticalVelocity <= 0) {
+      this.flightEnergy = Math.min(100, this.flightEnergy + 16 * dt);
       this.stableGroundSeconds += dt;
       if (this.stableGroundSeconds >= 0.35) this.lastSafePosition.copy(this.position);
     } else {
@@ -356,6 +417,9 @@ export class PlayerController {
     this.yaw = value.yaw;
     this.pitch = value.pitch;
     this.verticalVelocity = 0;
+    this.flying = false;
+    this.flightEnergy = 100;
+    this.descendHeld = false;
     this.horizontalVelocity.set(0, 0);
     this.wasHorizontallyBlocked = false;
     this.hasHorizontalContact = false;
@@ -378,6 +442,8 @@ export class PlayerController {
     }
     this.position.copy(safe);
     this.verticalVelocity = 0;
+    this.flying = false;
+    this.descendHeld = false;
     this.horizontalVelocity.set(0, 0);
     this.grounded = true;
     this.gliding = false;
