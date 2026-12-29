@@ -282,6 +282,45 @@ describe('Rapier character physics', () => {
     expect(camera.position.z).toBeCloseTo(settledCamera.z, 3);
   });
 
+
+  it('keeps real Rapier wall contact and camera position consistent at 30 Hz and 120 Hz', async () => {
+    const fakeWindow = new EventTarget();
+    const fakeDocument = Object.assign(new EventTarget(), { pointerLockElement: null, hidden: false });
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', fakeDocument);
+
+    const blocks = makeFloor();
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 1; y <= 8; y += 1) blocks.push({ x, y, z: -1, type: 'stone' });
+    }
+    physics = await RapierCharacterPhysics.create(blocks, () => 0);
+
+    const runAtRenderRate = (rate: number) => {
+      const camera = new THREE.PerspectiveCamera();
+      const player = new PlayerController(
+        camera,
+        new EventTarget() as unknown as HTMLCanvasElement,
+        () => 0,
+        () => false,
+        physics!,
+      );
+      player.restore({ x: 0, y: 2.15, z: 1, yaw: 0, pitch: 0 });
+      player.setJoystick(0, 1);
+      for (let frame = 0; frame < rate * 2; frame += 1) player.update(1 / rate);
+      return { position: player.snapshot(), camera: camera.position.clone(), mode: player.movementMode };
+    };
+
+    const atThirty = runAtRenderRate(30);
+    const atOneTwenty = runAtRenderRate(120);
+    expect(atThirty.mode).toBe('grounded');
+    expect(atOneTwenty.mode).toBe('grounded');
+    expect(atThirty.position.x).toBeCloseTo(atOneTwenty.position.x, 4);
+    expect(atThirty.position.y).toBeCloseTo(atOneTwenty.position.y, 4);
+    expect(atThirty.position.z).toBeCloseTo(atOneTwenty.position.z, 4);
+    expect(atThirty.camera.distanceTo(atOneTwenty.camera)).toBeLessThan(0.002);
+    expect(atThirty.position.z).toBeGreaterThan(-0.25);
+    expect(atThirty.position.z).toBeLessThan(0.1);
+  });
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];

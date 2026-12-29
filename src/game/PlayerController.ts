@@ -448,6 +448,41 @@ export class PlayerController {
     };
   }
 
+  get movementMode(): 'paused' | 'grounded' | 'rising' | 'falling' | 'gliding' | 'powered-flight' {
+    if (this.paused) return 'paused';
+    if (this.flying) return 'powered-flight';
+    if (this.gliding) return 'gliding';
+    if (this.grounded) return 'grounded';
+    return this.verticalVelocity > 0.05 ? 'rising' : 'falling';
+  }
+
+  /** Optional diagnostics used by the in-game physics overlay. */
+  debugSnapshot(): {
+    mode: 'paused' | 'grounded' | 'rising' | 'falling' | 'gliding' | 'powered-flight';
+    grounded: boolean;
+    flying: boolean;
+    gliding: boolean;
+    position: { x: number; y: number; z: number };
+    renderPosition: { x: number; y: number; z: number };
+    velocity: { x: number; y: number; z: number };
+    contactNormal: { x: number; z: number } | null;
+    accumulatorSeconds: number;
+  } {
+    return {
+      mode: this.movementMode,
+      grounded: this.grounded,
+      flying: this.flying,
+      gliding: this.gliding,
+      position: { x: this.position.x, y: this.position.y, z: this.position.z },
+      renderPosition: { x: this.renderPosition.x, y: this.renderPosition.y, z: this.renderPosition.z },
+      velocity: { x: this.horizontalVelocity.x, y: this.verticalVelocity, z: this.horizontalVelocity.y },
+      contactNormal: this.hasHorizontalContact
+        ? { x: this.horizontalContactNormal.x, z: this.horizontalContactNormal.y }
+        : null,
+      accumulatorSeconds: this.simulationAccumulator,
+    };
+  }
+
   restore(value: { x: number; y: number; z: number; yaw: number; pitch: number }): void {
     this.position.set(
       THREE.MathUtils.clamp(value.x, -WORLD_RADIUS + 1, WORLD_RADIUS - 1),
@@ -487,7 +522,6 @@ export class PlayerController {
     this.position.copy(safe);
     this.previousPosition.copy(this.position);
     this.renderPosition.copy(this.position);
-    this.simulationAccumulator = 0;
     this.verticalVelocity = 0;
     this.flying = false;
     this.descendHeld = false;

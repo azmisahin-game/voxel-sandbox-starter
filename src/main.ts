@@ -898,13 +898,21 @@ resize();
 
 let previousTime=performance.now();
 let lastInteractionPreviewAt=0;
-const performanceOverlay = new URLSearchParams(window.location.search).get('debug')==='perf'
+const debugMode=new URLSearchParams(window.location.search).get('debug');
+const performanceOverlay = debugMode==='perf'
   ? document.createElement('output') : null;
 if(performanceOverlay) {
   performanceOverlay.setAttribute('aria-label','Performans ölçümü');
   performanceOverlay.style.cssText='position:fixed;top:8px;left:8px;z-index:9999;padding:7px 10px;border-radius:8px;background:rgba(12,24,36,.78);color:#eff7ff;font:12px/1.5 ui-monospace,monospace;pointer-events:none;white-space:pre;';
   document.body.appendChild(performanceOverlay);
 }
+const physicsDebugOverlay=debugMode==='physics' ? document.createElement('output') : null;
+if(physicsDebugOverlay) {
+  physicsDebugOverlay.setAttribute('aria-label','Fizik tanılama bilgisi');
+  physicsDebugOverlay.style.cssText='position:fixed;top:8px;left:8px;z-index:9999;max-width:min(96vw,520px);padding:8px 10px;border-radius:8px;background:rgba(12,24,36,.86);color:#eff7ff;font:11px/1.5 ui-monospace,monospace;pointer-events:none;white-space:pre;';
+  document.body.appendChild(physicsDebugOverlay);
+}
+let lastPhysicsDebugAt=0;
 let perfWindowStarted=performance.now();
 let perfFrames=0;
 let lastFlightUiUpdate=0;
@@ -997,6 +1005,23 @@ renderer.setAnimationLoop(now=>{
     const terrain=world.surfaceHeight(avatar.target.x,avatar.target.z);
     const gliding=avatar.target.y>terrain+0.85;
     avatar.model.updateAnimation(worldTime,avatar.isMoving,gliding);
+  }
+  if(physicsDebugOverlay && active && now-lastPhysicsDebugAt>=100) {
+    const state=player.debugSnapshot();
+    const cameraPosition=camera.position;
+    const fmt=(value:number)=>value.toFixed(3);
+    const contact=state.contactNormal
+      ? fmt(state.contactNormal.x)+', '+fmt(state.contactNormal.z)
+      : 'none';
+    physicsDebugOverlay.textContent=[
+      'MODE '+state.mode+' | grounded '+state.grounded+' | flying '+state.flying+' | gliding '+state.gliding,
+      'SIM  '+fmt(state.position.x)+', '+fmt(state.position.y)+', '+fmt(state.position.z),
+      'VIEW '+fmt(state.renderPosition.x)+', '+fmt(state.renderPosition.y)+', '+fmt(state.renderPosition.z),
+      'CAM  '+fmt(cameraPosition.x)+', '+fmt(cameraPosition.y)+', '+fmt(cameraPosition.z),
+      'VEL  '+fmt(state.velocity.x)+', '+fmt(state.velocity.y)+', '+fmt(state.velocity.z),
+      'CONTACT '+contact+' | accumulator '+fmt(state.accumulatorSeconds)+'s',
+    ].join('\n');
+    lastPhysicsDebugAt=now;
   }
   renderer.render(scene,camera);
   if(performanceOverlay) {
