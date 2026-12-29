@@ -75,6 +75,7 @@ export class PlayerController {
   setFirstPersonView(enabled:boolean):void {
     if(this.firstPersonView===enabled) return;
     this.firstPersonView=enabled;
+    this.clampPitch();
     this.syncCamera(this.renderPosition);
   }
 
@@ -644,7 +645,10 @@ export class PlayerController {
   }
 
   private clampPitch(): void {
-    this.pitch = THREE.MathUtils.clamp(this.pitch, -0.95, 0.45);
+    // Build view needs a near-vertical aim range for precise top-face placement.
+    const minimum=this.firstPersonView?-1.48:-0.95;
+    const maximum=this.firstPersonView?1.2:0.45;
+    this.pitch=THREE.MathUtils.clamp(this.pitch,minimum,maximum);
   }
 
   private syncCamera(position: THREE.Vector3 = this.renderPosition): void {

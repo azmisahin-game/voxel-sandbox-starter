@@ -655,6 +655,8 @@ function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
   multiplayer.disconnect();clearRemoteAvatars();friendsPanel.hidden=true;artPanel.hidden=true;player.setPaused(false);
   active=false; document.exitPointerLock?.();
+  player.setFirstPersonView(false);
+  updateViewModeUI();
   startScreen.hidden=false; gameHud.hidden=true; hotbar.hidden=true; touchControls.hidden=true; desktopHint.hidden=true; questHud.hidden=true; guideTalk.hidden=true; guideDialog.hidden=true;
 }
 function breakBlock():void {
@@ -1027,6 +1029,17 @@ renderer.domElement.addEventListener('mousedown',event=>{
 window.addEventListener('mouseup',event=>{
   if(event.button===2) stopRepeatingPlace();
 });
+let blockWheelRemainder=0;
+window.addEventListener('wheel',event=>{
+  if(!active||!artPanel.hidden||event.ctrlKey||Math.abs(event.deltaY)<1) return;
+  blockWheelRemainder+=event.deltaY;
+  const steps=Math.trunc(blockWheelRemainder/60);
+  if(steps===0) return;
+  blockWheelRemainder-=steps*60;
+  const current=BLOCK_TYPES.findIndex(block=>block.id===selectedBlock);
+  const next=(current+steps+BLOCK_TYPES.length)%BLOCK_TYPES.length;
+  selectBlock(BLOCK_TYPES[next]!.id);
+},{passive:true});
 window.addEventListener('keydown',event=>{
   if(!artPanel.hidden) return;
   const keyLabels=['1','2','3','4','5','6','7','8','9','0','-','='];

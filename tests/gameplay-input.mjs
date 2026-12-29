@@ -53,6 +53,13 @@ try {
     const initialWorld = await exportWorld(page);
     const initial = initialWorld.player;
     if (!initial) throw new Error('Initial player snapshot was not saved');
+    const selectedBeforeWheel=await page.locator('.hotbar-slot.selected').getAttribute('aria-label');
+    await page.mouse.wheel(0,80);
+    const selectedAfterWheel=await page.locator('.hotbar-slot.selected').getAttribute('aria-label');
+    if(!selectedBeforeWheel||!selectedAfterWheel||selectedAfterWheel===selectedBeforeWheel) {
+      throw new Error('Mouse wheel did not change the selected building block');
+    }
+    console.log('PASS desktop mouse wheel changes the selected block');
     const moved = initial;
     console.log('PASS desktop game save snapshot');
     await page.locator('#game-canvas').focus();

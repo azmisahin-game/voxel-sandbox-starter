@@ -39,6 +39,23 @@ describe('touch input regression coverage', () => {
     expect(camera.position.distanceTo(initial)).toBeGreaterThan(0.05);
   });
 
+  it('allows near-vertical aiming in first-person while preserving third-person limits',()=>{
+    const {browserWindow}=installBrowserMocks();
+    const canvas=new EventTarget() as unknown as HTMLCanvasElement&{setPointerCapture:(id:number)=>void};
+    canvas.setPointerCapture=vi.fn();
+    const player=new PlayerController(new THREE.PerspectiveCamera(),canvas,()=>0);
+    player.setFirstPersonView(true);
+    canvas.dispatchEvent(pointer('pointerdown',{
+      pointerId:31,pointerType:'touch',clientX:100,clientY:100,preventDefault:vi.fn(),
+    }));
+    browserWindow.dispatchEvent(pointer('pointermove',{
+      pointerId:31,pointerType:'touch',clientX:100,clientY:400,
+    }));
+    expect(player.snapshot().pitch).toBeLessThan(-1.2);
+    player.setFirstPersonView(false);
+    expect(player.snapshot().pitch).toBeCloseTo(-0.95,5);
+  });
+
   it('stops camera orbit after pointer release', () => {
     const { browserWindow } = installBrowserMocks();
     const canvas = new EventTarget() as unknown as HTMLCanvasElement & { setPointerCapture: (id: number) => void };
