@@ -28,6 +28,7 @@ describe('player block collision',()=>{
 
   it('keeps the trunk solid while allowing the soft canopy to be crossed',()=>{
     world=new BlockWorld(new THREE.Scene());
+    world.generate(1337);
     const x=-7;
     const z=3;
     const feetY=world.surfaceHeight(x,z)+0.5;

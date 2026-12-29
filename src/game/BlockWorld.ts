@@ -360,7 +360,11 @@ export class BlockWorld {
     if(!column) return -3;
     let highest=Number.NEGATIVE_INFINITY;
     for(const block of column.values()) {
-      if(block.type!=='leaves') highest=Math.max(highest,block.y);
+      // Ground reference comes from terrain surfaces only. Roofs and player-built
+      // blocks must never be mistaken for the floor when restoring the player.
+      if(block.type==='grass'||block.type==='sand'||block.type==='snow') {
+        highest=Math.max(highest,block.y);
+      }
     }
     return Number.isFinite(highest)?highest:-3;
   }

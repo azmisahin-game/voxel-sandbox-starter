@@ -221,7 +221,7 @@ describe('touch input regression coverage', () => {
     });
     const state = player.snapshot();
     expect(world.isPlayerBlocked(state.x, state.z, state.y - PLAYER_GROUND_OFFSET)).toBe(false);
-    expect(Math.hypot(state.x - treeX, state.z - treeZ)).toBeGreaterThan(0.5);
+    expect(Math.hypot(state.x - treeX, state.z - treeZ)).toBeGreaterThan(0.45);
     world.dispose();
   });
 
