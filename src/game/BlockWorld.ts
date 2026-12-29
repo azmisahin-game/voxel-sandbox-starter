@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BLOCK_TYPES, type BlockType } from './blockTypes';
-import { blockKey, type BlockRecord } from './worldData';
+import { blockKey, isBlockRecord, isBlockRecordList, type BlockRecord } from './worldData';
 import { biomeAt, hash2D, terrainHeight, WORLD_RADIUS } from './terrain';
 import { PLAYER_BODY_HEIGHT, PLAYER_COLLISION_RADIUS, PLAYER_GROUND_OFFSET } from './playerBounds';
 import { PHYSICS_COLLISION_CHUNK_SIZE, collisionChunkStart } from './collisionChunks';
@@ -414,6 +414,7 @@ export class BlockWorld {
   }
 
   applyRemoteBlockEdit(action:'place'|'remove',block:BlockRecord):void {
+    if ((action !== 'place' && action !== 'remove') || !isBlockRecord(block)) return;
     const key=blockKey(block.x,block.y,block.z);
     if(action==='remove') {
       const existing=this.blocks.get(key);
@@ -432,7 +433,10 @@ export class BlockWorld {
     return [...this.blocks.values()].map(block=>({...block}));
   }
 
-  load(records:BlockRecord[],seed:number):void {
+  load(records:BlockRecord[],seed:number):boolean {
+    // Validate the whole payload before touching the current world. This keeps
+    // imports and multiplayer transfers atomic when a packet is malformed.
+    if (!Number.isSafeInteger(seed) || !isBlockRecordList(records)) return false;
     this.seed=seed;
     this.blocks.clear();
     this.collisionResetRequired=true;
@@ -441,6 +445,7 @@ export class BlockWorld {
     for(const block of records) this.add({...block});
     this.rebuildTreeMetadata(records);
     this.rebuildMeshes();
+    return true;
   }
 
   /** A trunk impact gives its own tree a small, damped physical-looking sway. */

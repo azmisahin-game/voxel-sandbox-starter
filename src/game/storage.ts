@@ -12,14 +12,17 @@ function openDatabase(): Promise<IDBDatabase> {
 export async function saveWorld(snapshot:WorldSnapshot): Promise<void> {
   try {
     const db = await openDatabase();
-    await new Promise<void>((resolve,reject) => {
-      const tx = db.transaction(STORE,'readwrite');
-      tx.objectStore(STORE).put(snapshot,SLOT);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Kayıt yazılamadı.'));
-      tx.onabort = () => reject(tx.error ?? new Error('Kayıt iptal edildi.'));
-    });
-    db.close();
+    try {
+      await new Promise<void>((resolve,reject) => {
+        const tx = db.transaction(STORE,'readwrite');
+        tx.objectStore(STORE).put(snapshot,SLOT);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('Kayıt yazılamadı.'));
+        tx.onabort = () => reject(tx.error ?? new Error('Kayıt iptal edildi.'));
+      });
+    } finally {
+      db.close();
+    }
   } catch (error) {
     try { localStorage.setItem(`${DATABASE}:${SLOT}`,JSON.stringify(snapshot)); }
     catch { throw error; }
@@ -28,12 +31,16 @@ export async function saveWorld(snapshot:WorldSnapshot): Promise<void> {
 export async function loadWorld(): Promise<WorldSnapshot|null> {
   try {
     const db = await openDatabase();
-    const result = await new Promise<unknown>((resolve,reject) => {
-      const req = db.transaction(STORE,'readonly').objectStore(STORE).get(SLOT);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('Kayıt okunamadı.'));
-    });
-    db.close();
+    let result: unknown;
+    try {
+      result = await new Promise<unknown>((resolve,reject) => {
+        const req = db.transaction(STORE,'readonly').objectStore(STORE).get(SLOT);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error ?? new Error('Kayıt okunamadı.'));
+      });
+    } finally {
+      db.close();
+    }
     if (isWorldSnapshot(result)) return result;
   } catch { /* Fall back to localStorage. */ }
   try {

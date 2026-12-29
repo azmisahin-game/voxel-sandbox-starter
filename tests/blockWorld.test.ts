@@ -15,6 +15,38 @@ function createTargetWorld():{world:BlockWorld;camera:THREE.PerspectiveCamera;sc
 }
 
 describe('voxel block interactions',()=>{
+  it('rejects an invalid world load without destroying the current world',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      world.load([{x:0,y:0,z:0,type:'stone'}],1337);
+      const before=world.serialize();
+      expect(world.load([
+        {x:1,y:0,z:0,type:'grass'},
+        {x:1,y:0,z:0,type:'wood'},
+      ],99)).toBe(false);
+      expect(world.serialize()).toEqual(before);
+      expect(world.load([{x:Number.NaN,y:0,z:0,type:'stone'} as never],99)).toBe(false);
+      expect(world.serialize()).toEqual(before);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  it('ignores malformed remote edits without touching valid world data',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      world.load([{x:0,y:0,z:0,type:'stone'}],1337);
+      const before=world.serialize();
+      world.applyRemoteBlockEdit('place',{x:Number.NaN,y:0,z:0,type:'wood'} as never);
+      world.applyRemoteBlockEdit('place',{x:0,y:0,z:0,type:'lava'} as never);
+      expect(world.serialize()).toEqual(before);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('breaks the block under the center reticle and updates the world',()=>{
     const {world,camera}=createTargetWorld();
     try {

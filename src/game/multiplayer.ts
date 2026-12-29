@@ -50,7 +50,9 @@ type HostConnection = {
 const APP_ID = "little-realms-azmisahin-game-v2";
 const MAX_PLAYERS = 4;
 const MAX_ROOM_SLOTS = 12;
-const MAX_BLOCKS = 9_000;
+export const MAX_MULTIPLAYER_BLOCKS = 9_000;
+export const MULTIPLAYER_WORLD_CHUNK_SIZE = 120;
+export const MAX_MULTIPLAYER_WORLD_CHUNKS = Math.ceil(MAX_MULTIPLAYER_BLOCKS / MULTIPLAYER_WORLD_CHUNK_SIZE);
 const MAX_MESSAGE_LENGTH = 64_000;
 const MAX_WORLD_COORDINATE = 21;
 const ROOM_IDS = Array.from({ length: MAX_ROOM_SLOTS }, (_, index) =>
@@ -199,7 +201,7 @@ export class MultiplayerClient {
     this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
     this.appearance = safeAppearance(appearance) ? appearance : { palette: 0, hair: 0 };
     this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
-    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
+    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_MULTIPLAYER_BLOCKS);
     let credentialStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
     try { credentialStorage = window.localStorage; } catch {
       // A private browsing policy may disable local storage; the invitation still works for this session.
@@ -354,7 +356,7 @@ export class MultiplayerClient {
     this.playerId = randomId();
     this.playerName = safeName(displayName) ? displayName : pickSafePlayerName();
     this.roomSeed = Number.isInteger(world.seed) ? world.seed : 1337;
-    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_BLOCKS);
+    this.blocks = world.blocks.filter(safeBlock).slice(0, MAX_MULTIPLAYER_BLOCKS);
     await this.tryRoomSlot(0);
   }
 
@@ -637,7 +639,7 @@ export class MultiplayerClient {
         if (index < 0) return;
         this.blocks.splice(index, 1);
       } else {
-        if (index >= 0 || this.blocks.length >= MAX_BLOCKS) return;
+        if (index >= 0 || this.blocks.length >= MAX_MULTIPLAYER_BLOCKS) return;
         this.blocks.push({ ...block });
       }
       session.lastEditAt = now;
@@ -652,7 +654,7 @@ export class MultiplayerClient {
   }
 
   private sendWorldSnapshot(connection: DataConnection, playerId: string): void {
-    const chunkSize = 120;
+    const chunkSize = MULTIPLAYER_WORLD_CHUNK_SIZE;
     const totalChunks = Math.max(1, Math.ceil(this.blocks.length / chunkSize));
     sendChannel(connection, {
       type: "room:approved",
@@ -783,7 +785,7 @@ export class MultiplayerClient {
       const key = (item: BlockRecord) => `${item.x},${item.y},${item.z}`;
       const index = this.blocks.findIndex((item) => key(item) === key(block));
       if (action === "remove" && index >= 0) this.blocks.splice(index, 1);
-      if (action === "place" && index < 0 && this.blocks.length < MAX_BLOCKS) this.blocks.push({ ...block });
+      if (action === "place" && index < 0 && this.blocks.length < MAX_MULTIPLAYER_BLOCKS) this.blocks.push({ ...block });
       for (const session of this.hostConnections.values()) {
         if (this.players.get(session.playerId)?.status === "approved") {
           sendChannel(session.connection, { type: "block:edit", action, block });

@@ -12,8 +12,11 @@ import { CharacterAvatar, type CharacterAppearance } from './game/CharacterAvata
 import { GameAudio } from './game/audio';
 import { ArtStudio, ART_PALETTE } from './game/artStudio';
 import { loadWorld, saveWorld } from './game/storage';
-import { isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
-import { MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, type RoomMessage, type RoomPlayer } from './game/multiplayer';
+import { isBlockRecordList, isWorldSnapshot, type BlockRecord, type WorldSnapshot } from './game/worldData';
+import {
+  MAX_MULTIPLAYER_BLOCKS, MAX_MULTIPLAYER_WORLD_CHUNKS, MULTIPLAYER_WORLD_CHUNK_SIZE,
+  MultiplayerClient, isMultiplayerConfigured, pickSafePlayerName, type RoomMessage, type RoomPlayer,
+} from './game/multiplayer';
 import './style.css';
 
 const $ = <T extends HTMLElement>(selector:string):T => {
@@ -83,7 +86,8 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
 renderer.domElement.id='game-canvas';
-renderer.domElement.setAttribute('aria-label','Oyun görünümü. Dokunmatik cihazlarda ekranı sürükleyerek etrafa bak.');
+renderer.domElement.tabIndex=0;
+renderer.domElement.setAttribute('aria-label','Oyun görünümü. Klavyeyle hareket etmek için oyun alanına odaklan. Dokunmatik cihazlarda ekranı sürükleyerek etrafa bak.');
 stage.appendChild(renderer.domElement);
 
 const scene=new THREE.Scene();
@@ -176,7 +180,7 @@ artStudio.setAuthorId('solo-player');
 let selectedArtColor:string=ART_PALETTE[0];
 let artEraserActive=false;
 let lastMovementSent=0;
-let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>}|null=null;
+let incomingWorldTransfer:{seed:number;totalChunks:number;chunks:Map<number,BlockRecord[]>;receivedBlockCount:number}|null=null;
 type RemoteAvatar={
   model:CharacterAvatar;
   target:THREE.Vector3;
@@ -417,12 +421,17 @@ function handleRoomMessage(event:RoomMessage):void {
       for(const id of event.collectedShards) if(typeof id==='string') starShardHunt.applyCollected(id);
       updateQuestProgress();
     }
-    if(typeof event.seed==='number'&&Number.isInteger(event.totalChunks)&&Number(event.totalChunks)>0) {
-      incomingWorldTransfer={seed:event.seed,totalChunks:Number(event.totalChunks),chunks:new Map()};
+    if(Number.isSafeInteger(event.seed)&&Number.isSafeInteger(event.totalChunks)
+      &&Number(event.totalChunks)>0&&Number(event.totalChunks)<=MAX_MULTIPLAYER_WORLD_CHUNKS) {
+      incomingWorldTransfer={seed:Number(event.seed),totalChunks:Number(event.totalChunks),chunks:new Map(),receivedBlockCount:0};
       friendsStatus.textContent='Ortak dünya yükleniyor…';
-    } else if(Array.isArray(event.blocks)&&typeof event.seed==='number') {
+    } else if(Array.isArray(event.blocks)&&Number.isSafeInteger(event.seed)) {
       const blocks=event.blocks as BlockRecord[];
-      world.load(blocks,event.seed);
+      if(!world.load(blocks,Number(event.seed))) {
+        friendsStatus.textContent='Oda dünyası geçersiz veya çok büyük. Mevcut dünya korunuyor.';
+        message('Ortak dünya doğrulanamadı; mevcut dünyan korundu.');
+        return;
+      }
       if(multiplayer.isHost) {
         friendsStatus.textContent='Oda dünyası hazır. Başka oyuncular otomatik katılabilir.';
         friendsPlayersArea.hidden=false;
@@ -444,10 +453,28 @@ function handleRoomMessage(event:RoomMessage):void {
     }
     if(typeof event.locked==='boolean') friendsLock.textContent=event.locked?'Odanın kilidini aç':'Odayı kilitle';
   } else if(event.type==='world:chunk') {
-    if(!incomingWorldTransfer||!Number.isInteger(event.index)||!Array.isArray(event.blocks)) return;
-    const index=event.index as number;
-    if(index<0||index>=incomingWorldTransfer.totalChunks) return;
-    incomingWorldTransfer.chunks.set(index,event.blocks as BlockRecord[]);
+    if(!incomingWorldTransfer) return;
+    const index=event.index;
+    const chunk=event.blocks;
+    if(!Number.isSafeInteger(index)||!Array.isArray(chunk)
+      ||event.totalChunks!==incomingWorldTransfer.totalChunks
+      ||Number(index)<0||Number(index)>=incomingWorldTransfer.totalChunks
+      ||chunk.length>MULTIPLAYER_WORLD_CHUNK_SIZE
+      ||!isBlockRecordList(chunk)) {
+      incomingWorldTransfer=null;
+      friendsStatus.textContent='Dünya aktarımı doğrulanamadı. Yeniden bağlanmayı dene.';
+      message('Ortak dünya aktarımı güvenlik kontrolünden geçemedi.');
+      return;
+    }
+    const chunkIndex=Number(index);
+    if(incomingWorldTransfer.chunks.has(chunkIndex)) return;
+    if(incomingWorldTransfer.receivedBlockCount+chunk.length>MAX_MULTIPLAYER_BLOCKS) {
+      incomingWorldTransfer=null;
+      friendsStatus.textContent='Dünya aktarımı izin verilen blok sınırını aştı.';
+      return;
+    }
+    incomingWorldTransfer.receivedBlockCount+=chunk.length;
+    incomingWorldTransfer.chunks.set(chunkIndex,chunk as BlockRecord[]);
     if(incomingWorldTransfer.chunks.size===incomingWorldTransfer.totalChunks) {
       const blocks:BlockRecord[]=[];
       for(let part=0;part<incomingWorldTransfer.totalChunks;part++) {
@@ -457,7 +484,11 @@ function handleRoomMessage(event:RoomMessage):void {
       }
       const seed=incomingWorldTransfer.seed;
       incomingWorldTransfer=null;
-      world.load(blocks,seed);
+      if(!world.load(blocks,seed)) {
+        friendsStatus.textContent='Aktarılan dünya doğrulanamadı. Mevcut dünya korunuyor.';
+        message('Ortak dünya yüklenemedi; mevcut dünyan korundu.');
+        return;
+      }
       player.restore({x:0,y:world.surfaceHeight(0,0)+2.15,z:0,yaw:0.4,pitch:-0.18});
       friendsPanel.hidden=true;
       startGame();
@@ -539,6 +570,7 @@ function startGame():void {
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=coarseInput;
   touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
+  if(!touch) renderer.domElement.focus({preventScroll:true});
   message(touch?'Sol alttaki daireyi sürükleyerek yürü. Dünyayı sürükleyerek bak; nişangâhı bloğa getirip Kır veya Koy düğmesine dokun.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür. Space ile zıpla; havadayken basılı tutarak süzül.',touch?6500:3600);
 }
 function returnToMenu():void {
@@ -722,6 +754,7 @@ $('#import-file').addEventListener('change',async event=>{
     world.load(data.blocks,data.seed);player.restore(data.player);await saveWorld(data);message('Dünya yedeği yüklendi.');
   } catch { message('Bu dosya geçerli bir Little Realms dünya yedeği değil.'); }
   input.value='';
+  renderer.domElement.focus({preventScroll:true});
 });
 let mineRepeatTimer=0;
 const stopTouchMining=()=>{
