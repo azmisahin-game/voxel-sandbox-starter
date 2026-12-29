@@ -39,6 +39,7 @@ export class BlockWorld {
   private readonly treeInstancesByRoot = new Map<string, TreeInstanceRef[]>();
 
   get collisionRevision(): number { return this.collisionRevisionValue; }
+  get worldSeed(): number { return this.seed; }
 
   consumeCollisionChanges(): { reset: boolean; revision: number; columns: Array<{ x: number; z: number }> } {
     const reset = this.collisionResetRequired;

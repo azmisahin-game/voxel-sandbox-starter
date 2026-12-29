@@ -530,7 +530,7 @@ function handleRoomMessage(event:RoomMessage):void {
 multiplayer.onMessage=handleRoomMessage;
 
 function snapshot():WorldSnapshot {
-  return {schemaVersion:1,name:'Benim Dünyam',seed:1337,savedAt:new Date().toISOString(),blocks:world.serialize(),player:player.snapshot()};
+  return {schemaVersion:1,name:'Benim Dünyam',seed:world.worldSeed,savedAt:new Date().toISOString(),blocks:world.serialize(),player:player.snapshot()};
 }
 async function saveCurrentWorld(quiet=false):Promise<void> {
   try {

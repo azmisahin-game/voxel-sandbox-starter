@@ -15,6 +15,18 @@ function createTargetWorld():{world:BlockWorld;camera:THREE.PerspectiveCamera;sc
 }
 
 describe('voxel block interactions',()=>{
+  it('preserves the loaded world seed for future saves',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      expect(world.worldSeed).toBe(1337);
+      expect(world.load([{x:0,y:0,z:0,type:'stone'}],98765)).toBe(true);
+      expect(world.worldSeed).toBe(98765);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('rejects an invalid world load without destroying the current world',()=>{
     const scene=new THREE.Scene();
     const world=new BlockWorld(scene);

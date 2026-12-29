@@ -46,11 +46,25 @@ try {
     if (jumped.y < moved.y + 0.15) throw new Error('Space did not make the player jump');
     console.log('PASS desktop jump');
 
+    // Use a known clear test platform so trees or built structures cannot form
+    // an accidental ceiling above the flight test.
+    const flightWorld = structuredClone(initialWorld);
+    flightWorld.seed = initialWorld.seed + 17;
+    for (let x = -1; x <= 1; x += 1) {
+      for (let z = -1; z <= 1; z += 1) {
+        flightWorld.blocks.push({ x, y: 20, z, type: 'stone' });
+      }
+    }
+    flightWorld.player = { x: 0, y: 22.15, z: 0, yaw: 0.4, pitch: -0.18 };
     await page.locator('#import-file').setInputFiles({
-      name: 'flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),
+      name: 'flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(flightWorld)),
     });
     await page.waitForTimeout(250);
-    const flightStart = await save(page);
+    const flightStartWorld = await exportWorld(page);
+    if (flightStartWorld.seed !== flightWorld.seed) {
+      throw new Error('Import/export did not preserve the world seed: ' + JSON.stringify({ expected: flightWorld.seed, actual: flightStartWorld.seed }));
+    }
+    const flightStart = flightStartWorld.player;
     // The app restores focus to its focusable canvas after an import.
     await page.locator('#game-canvas').focus();
     await page.keyboard.press('r');
@@ -67,8 +81,12 @@ try {
     await page.keyboard.up('c');
     await page.waitForTimeout(120);
     const flightLanded = await save(page);
-    if (Math.abs(flightLanded.y - initial.y) > 0.24) throw new Error('Desktop flight did not land back on the platform: ' + JSON.stringify(flightLanded));
+    if (Math.abs(flightLanded.y - flightStart.y) > 0.24) throw new Error('Desktop flight did not land back on the platform: ' + JSON.stringify(flightLanded));
     console.log('PASS desktop powered flight, lift and controlled landing');
+    await page.locator('#import-file').setInputFiles({
+      name: 'restore-original-world.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),
+    });
+    await page.waitForTimeout(250);
 
     const worldSnapshot = await exportWorld(page);
     const surfaceAt = (x, z) => Math.max(...worldSnapshot.blocks
