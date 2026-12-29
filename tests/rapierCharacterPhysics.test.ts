@@ -68,6 +68,60 @@ describe('Rapier character physics', () => {
     expect(result.horizontalBlockNormal!.z).toBeLessThan(-0.85);
   });
 
+  it('stays stable when pressing diagonally into a two-wall corner', async () => {
+    const fakeWindow = new EventTarget();
+    const fakeDocument = Object.assign(new EventTarget(), { pointerLockElement: null, hidden: false });
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', fakeDocument);
+
+    const blocks: BlockRecord[] = [];
+    for (let x = -3; x <= 3; x += 1) {
+      for (let z = -3; z <= 3; z += 1) blocks.push({ x, y: 0, z, type: 'grass' });
+    }
+    for (let y = 1; y <= 3; y += 1) {
+      for (let z = -3; z <= 3; z += 1) blocks.push({ x: 1, y, z, type: 'stone' });
+      for (let x = -3; x <= 3; x += 1) blocks.push({ x, y, z: -1, type: 'stone' });
+    }
+    physics = await RapierCharacterPhysics.create(blocks, () => 0);
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(
+      camera,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+      () => false,
+      physics,
+    );
+    player.restore({ x: 0, y: 2.15, z: 0, yaw: 0, pitch: 0 });
+    player.setJoystick(1, 1);
+
+    for (let frame = 0; frame < 120; frame += 1) player.update(1 / 60);
+    const settled = player.snapshot();
+    let largestPlayerStep = 0;
+    let largestCameraStep = 0;
+    for (let frame = 0; frame < 90; frame += 1) {
+      const before = player.snapshot();
+      const cameraBefore = camera.position.clone();
+      player.update(1 / 60);
+      const after = player.snapshot();
+      largestPlayerStep = Math.max(largestPlayerStep, Math.hypot(
+        after.x - before.x, after.y - before.y, after.z - before.z,
+      ));
+      largestCameraStep = Math.max(largestCameraStep, camera.position.distanceTo(cameraBefore));
+    }
+
+    const final = player.snapshot();
+    const contacts = player.debugSnapshot().contactNormals;
+    expect(settled.x).toBeGreaterThan(-0.25);
+    expect(settled.x).toBeLessThan(0.25);
+    expect(settled.z).toBeGreaterThan(-0.25);
+    expect(settled.z).toBeLessThan(0.25);
+    expect(contacts.length).toBeGreaterThanOrEqual(2);
+    expect(Math.hypot(final.x - settled.x, final.y - settled.y, final.z - settled.z)).toBeLessThan(0.004);
+    expect(largestPlayerStep).toBeLessThan(0.002);
+    expect(largestCameraStep).toBeLessThan(0.003);
+    expect(player.isMoving).toBe(false);
+  });
+
   it('lets the player pass through leaves but keeps wooden trunks solid', async () => {
     const leaves = [
       ...makeFloor(),

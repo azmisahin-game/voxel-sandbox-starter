@@ -21,6 +21,7 @@ export class PlayerController {
   private bumpEvent: PlayerBumpEvent | null = null;
   private wasHorizontallyBlocked = false;
   private readonly horizontalContactNormal = new THREE.Vector2();
+  private readonly horizontalContactNormals: THREE.Vector2[] = [];
   private hasHorizontalContact = false;
   private moveX = 0;
   private moveY = 0;
@@ -157,6 +158,7 @@ export class PlayerController {
       this.moving = false;
       this.wasHorizontallyBlocked = false;
       this.hasHorizontalContact = false;
+      this.horizontalContactNormals.length = 0;
       this.horizontalContactNormal.set(0, 0);
       this.bumpEvent = null;
     }
@@ -295,15 +297,24 @@ export class PlayerController {
       let targetVelocityX = desiredMoveX / dt;
       let targetVelocityZ = desiredMoveZ / dt;
       if (this.hasHorizontalContact) {
-        const requestedIntoContact = targetVelocityX * this.horizontalContactNormal.x
-          + targetVelocityZ * this.horizontalContactNormal.y;
-        if (travelLength <= 0.01 || requestedIntoContact < -0.15) {
-          this.hasHorizontalContact = false;
-          this.horizontalContactNormal.set(0, 0);
-        } else if (requestedIntoContact > 0) {
-          targetVelocityX -= this.horizontalContactNormal.x * requestedIntoContact;
-          targetVelocityZ -= this.horizontalContactNormal.y * requestedIntoContact;
+        if (travelLength <= 0.01) {
+          this.horizontalContactNormals.length = 0;
+        } else {
+          for (let index = this.horizontalContactNormals.length - 1; index >= 0; index -= 1) {
+            const normal = this.horizontalContactNormals[index]!;
+            const requestedIntoContact = targetVelocityX * normal.x + targetVelocityZ * normal.y;
+            if (requestedIntoContact < -0.15) {
+              this.horizontalContactNormals.splice(index, 1);
+              continue;
+            }
+            if (requestedIntoContact > 0) {
+              targetVelocityX -= normal.x * requestedIntoContact;
+              targetVelocityZ -= normal.y * requestedIntoContact;
+            }
+          }
         }
+        this.hasHorizontalContact = this.horizontalContactNormals.length > 0;
+        this.horizontalContactNormal.copy(this.horizontalContactNormals[0] ?? new THREE.Vector2());
       }
       this.horizontalVelocity.x = THREE.MathUtils.damp(this.horizontalVelocity.x, targetVelocityX, response, dt);
       this.horizontalVelocity.y = THREE.MathUtils.damp(this.horizontalVelocity.y, targetVelocityZ, response, dt);
@@ -377,11 +388,27 @@ export class PlayerController {
       const actualMoveX = result.position.x - previousX;
       const actualMoveZ = result.position.z - previousZ;
       this.moving = Math.hypot(actualMoveX, actualMoveZ) > 0.002;
-      if (result.horizontalBlocked && result.horizontalBlockNormal && attemptedHorizontal > 0.001) {
-        this.horizontalContactNormal.set(result.horizontalBlockNormal.x, result.horizontalBlockNormal.z);
-        this.hasHorizontalContact = true;
-        const intoSurface = this.horizontalVelocity.dot(this.horizontalContactNormal);
-        if (intoSurface > 0) this.horizontalVelocity.addScaledVector(this.horizontalContactNormal, -intoSurface);
+      if (result.horizontalBlocked && attemptedHorizontal > 0.001) {
+        const reportedNormals = result.horizontalBlockNormals?.length
+          ? result.horizontalBlockNormals
+          : result.horizontalBlockNormal ? [result.horizontalBlockNormal] : [];
+        for (const reported of reportedNormals) {
+          const normal = new THREE.Vector2(reported.x, reported.z);
+          if (normal.lengthSq() < 0.25) continue;
+          normal.normalize();
+          const existing = this.horizontalContactNormals.find(candidate => candidate.dot(normal) > 0.94);
+          if (existing) {
+            existing.lerp(normal, 0.25).normalize();
+          } else if (this.horizontalContactNormals.length < 3) {
+            this.horizontalContactNormals.push(normal);
+          }
+        }
+        this.hasHorizontalContact = this.horizontalContactNormals.length > 0;
+        this.horizontalContactNormal.copy(this.horizontalContactNormals[0] ?? new THREE.Vector2());
+        for (const normal of this.horizontalContactNormals) {
+          const intoSurface = this.horizontalVelocity.dot(normal);
+          if (intoSurface > 0) this.horizontalVelocity.addScaledVector(normal, -intoSurface);
+        }
       }
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;
@@ -468,6 +495,7 @@ export class PlayerController {
     renderPosition: { x: number; y: number; z: number };
     velocity: { x: number; y: number; z: number };
     contactNormal: { x: number; z: number } | null;
+    contactNormals: Array<{ x: number; z: number }>;
     accumulatorSeconds: number;
   } {
     return {
@@ -481,6 +509,7 @@ export class PlayerController {
       contactNormal: this.hasHorizontalContact
         ? { x: this.horizontalContactNormal.x, z: this.horizontalContactNormal.y }
         : null,
+      contactNormals: this.horizontalContactNormals.map(normal => ({ x: normal.x, z: normal.y })),
       accumulatorSeconds: this.simulationAccumulator,
     };
   }
@@ -501,6 +530,7 @@ export class PlayerController {
     this.horizontalVelocity.set(0, 0);
     this.wasHorizontallyBlocked = false;
     this.hasHorizontalContact = false;
+    this.horizontalContactNormals.length = 0;
     this.horizontalContactNormal.set(0, 0);
     this.bumpEvent = null;
     this.grounded = Math.abs(this.position.y - (this.surfaceHeight(this.position.x, this.position.z) + PLAYER_STANDING_HEIGHT)) < 0.12

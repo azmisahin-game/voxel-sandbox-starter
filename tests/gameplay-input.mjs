@@ -24,6 +24,21 @@ async function save(page) {
   return (await exportWorld(page)).player;
 }
 
+async function readPhysicsState(page) {
+  const diagnostic = await page.locator('[aria-label="Fizik tanılama bilgisi"]').textContent() ?? '';
+  const mode = diagnostic.match(/^MODE\s+([^\s|]+)/m)?.[1] ?? 'unknown';
+  const simulation = diagnostic.match(/^SIM\s+(-?[\d.]+),\s*(-?[\d.]+),\s*(-?[\d.]+)/m);
+  const velocity = diagnostic.match(/^VEL\s+(-?[\d.]+),\s*(-?[\d.]+),\s*(-?[\d.]+)/m);
+  if (!simulation || !velocity) throw new Error('Physics diagnostic snapshot is unavailable: ' + diagnostic);
+  return {
+    mode,
+    x: Number(simulation[1]),
+    y: Number(simulation[2]),
+    z: Number(simulation[3]),
+    verticalVelocity: Number(velocity[2]),
+  };
+}
+
 try {
   // Desktop keyboard movement and jump are verified through the game's real save snapshot.
   const desktop = await chromium.launch({ headless: true, args: ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
@@ -31,7 +46,7 @@ try {
     const page = await desktop.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(baseURL, { waitUntil: 'networkidle' });
+    await page.goto(`${baseURL}/?debug=physics`, { waitUntil: 'networkidle' });
     await page.locator('#start-solo').click();
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(300);
@@ -72,23 +87,26 @@ try {
     await page.keyboard.down('Space');
     await page.waitForTimeout(650);
     await page.keyboard.up('Space');
-    const poweredAirborne = await save(page);
+    const poweredAirborne = await readPhysicsState(page);
     const minimumFlightGain = 0.7;
-    if (poweredAirborne.y < flightStart.y + minimumFlightGain) {
+    if (poweredAirborne.mode !== 'powered-flight' || poweredAirborne.y < flightStart.y + minimumFlightGain) {
       throw new Error('R + Space did not gain enough flight altitude: ' + JSON.stringify({ flightStart, poweredAirborne, minimumFlightGain }));
     }
-    // Exporting the airborne snapshot focuses the export button; restore the
-    // gameplay canvas before sending the descend command to the real key handler.
-    await page.locator('#game-canvas').focus();
+    // Use the live physics overlay while flying. A world export opens a download
+    // and steals keyboard focus, which would make the C hold test meaningless.
     await page.keyboard.down('c');
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(350);
+    const descending = await readPhysicsState(page);
+    if (descending.verticalVelocity > -0.5) {
+      throw new Error('C did not apply downward flight thrust: ' + JSON.stringify({ poweredAirborne, descending }));
+    }
+    await page.waitForTimeout(2850);
     await page.keyboard.up('c');
     await page.waitForTimeout(120);
     const flightLanded = await save(page);
-    if (flightLanded.y > poweredAirborne.y - 1.5
-      || Math.abs(flightLanded.y - flightStart.y) > 0.24) {
+    if (Math.abs(flightLanded.y - flightStart.y) > 0.24) {
       throw new Error('Desktop flight did not descend and land on the platform: '
-        + JSON.stringify({ flightStart, poweredAirborne, flightLanded }));
+        + JSON.stringify({ flightStart, poweredAirborne, descending, flightLanded }));
     }
     console.log('PASS desktop powered flight, lift and controlled landing');
     await page.locator('#import-file').setInputFiles({

@@ -14,6 +14,7 @@ export interface CharacterMoveResult {
   ceilingHit: boolean;
   horizontalBlocked: boolean;
   horizontalBlockNormal: { x: number; z: number } | null;
+  horizontalBlockNormals?: Array<{ x: number; z: number }>;
 }
 export interface CollisionChangeSet {
   reset: boolean;
@@ -73,14 +74,39 @@ export class RapierCharacterPhysics {
     const moveOnce = (
       origin: CharacterPosition,
       delta: CharacterPosition,
-    ): { movement: CharacterPosition; grounded: boolean; ceilingHit: boolean } => {
+    ): {
+      movement: CharacterPosition;
+      grounded: boolean;
+      ceilingHit: boolean;
+      contactNormals: Array<{ x: number; z: number }>;
+    } => {
       this.characterCollider.setTranslation(origin);
       this.characterController.computeColliderMovement(this.characterCollider, delta);
       const movement = this.characterController.computedMovement();
+      const contactNormals: Array<{ x: number; z: number }> = [];
+      const collisionCount = this.characterController.numComputedCollisions();
+      for (let index = 0; index < collisionCount; index += 1) {
+        // Use each real contact normal: at a corner, both wall constraints must
+        // survive instead of being averaged into one unstable diagonal normal.
+        const normal = this.characterController.computedCollision(index).normal2;
+        if (Math.abs(normal.y) > 0.55) continue;
+        const length = Math.hypot(normal.x, normal.z);
+        if (length < 0.25) continue;
+        let x = normal.x / length;
+        let z = normal.z / length;
+        if (x * delta.x + z * delta.z < 0) {
+          x = -x;
+          z = -z;
+        }
+        if (!contactNormals.some(existing => existing.x * x + existing.z * z > 0.94)) {
+          contactNormals.push({ x, z });
+        }
+      }
       return {
         movement: { x: movement.x, y: movement.y, z: movement.z },
         grounded: this.characterController.computedGrounded(),
         ceilingHit: delta.y > 0.001 && movement.y < delta.y - 0.002,
+        contactNormals,
       };
     };
 
@@ -93,6 +119,7 @@ export class RapierCharacterPhysics {
       movement: { x: 0, y: 0, z: 0 },
       grounded: false,
       ceilingHit: false,
+      contactNormals: [],
     };
     if (desired.y > 0.001) {
       // On a jump, rise first so a low obstacle does not block the take-off.
@@ -119,9 +146,15 @@ export class RapierCharacterPhysics {
     const horizontalBlocked = wantedHorizontal > 0.001
       && rejectedHorizontal > 0.003
       && movedHorizontal < wantedHorizontal * 0.92;
-    const horizontalBlockNormal = horizontalBlocked
+    const fallbackNormal = horizontalBlocked && rejectedHorizontal > 0
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
+    const horizontalBlockNormals = horizontalBlocked
+      ? (horizontal.contactNormals.length > 0
+        ? horizontal.contactNormals
+        : fallbackNormal ? [fallbackNormal] : [])
+      : [];
+    const horizontalBlockNormal = horizontalBlockNormals[0] ?? null;
     const blockedByObstacle = wantedHorizontal > 0.04 && movedHorizontal < wantedHorizontal - 0.025;
 
     // Native autostep is kept enabled; a grounded-only fallback helps clear
@@ -164,6 +197,7 @@ export class RapierCharacterPhysics {
                 ceilingHit: false,
                 horizontalBlocked: false,
                 horizontalBlockNormal: null,
+                horizontalBlockNormals: [],
               };
             }
           }
@@ -201,6 +235,7 @@ export class RapierCharacterPhysics {
       ceilingHit: vertical.ceilingHit || horizontal.ceilingHit,
       horizontalBlocked,
       horizontalBlockNormal,
+      horizontalBlockNormals,
     };
   }
 
