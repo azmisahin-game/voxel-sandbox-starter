@@ -74,16 +74,11 @@ try {
     if (jumped.y < moved.y + 0.15) throw new Error('Space did not make the player jump');
     console.log('PASS desktop jump');
 
-    // Use a known clear test platform so trees or built structures cannot form
-    // an accidental ceiling above the flight test.
+    // The new default world is a clear, flat build plot, so the flight check
+    // starts directly on that real floor instead of importing an artificial tower.
     const flightWorld = structuredClone(initialWorld);
     flightWorld.seed = initialWorld.seed + 17;
-    for (let x = -1; x <= 1; x += 1) {
-      for (let z = -1; z <= 1; z += 1) {
-        flightWorld.blocks.push({ x, y: 20, z, type: 'stone' });
-      }
-    }
-    flightWorld.player = { x: 0, y: 22.15, z: 0, yaw: 0.4, pitch: -0.18 };
+    flightWorld.player = { x: 0, y: 2.15, z: 0, yaw: 0.4, pitch: -0.18 };
     await page.locator('#import-file').setInputFiles({
       name: 'flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(flightWorld)),
     });

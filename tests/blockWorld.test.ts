@@ -136,6 +136,28 @@ describe('voxel block interactions',()=>{
     }
   });
 
+  it('allows blocks to be stacked vertically by aiming straight down',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    world.load([{x:0,y:0,z:0,type:'stone'}],1337);
+    const camera=new THREE.PerspectiveCamera(60,1,0.1,30);
+    camera.up.set(0,0,-1);
+    camera.position.set(0,6,0);
+    camera.lookAt(0,0,0);
+    camera.updateMatrixWorld(true);
+    scene.updateMatrixWorld(true);
+    try {
+      const first=world.placeTargetRecord(camera,'wood',{x:8,y:8,z:8});
+      expect(first).toEqual({x:0,y:1,z:0,type:'wood'});
+      camera.updateMatrixWorld(true);
+      scene.updateMatrixWorld(true);
+      const second=world.placeTargetRecord(camera,'wood',{x:8,y:8,z:8});
+      expect(second).toEqual({x:0,y:2,z:0,type:'wood'});
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('makes a player-built wood-and-leaves tree sway after block placement',()=>{
     const scene=new THREE.Scene();
     const world=new BlockWorld(scene);
