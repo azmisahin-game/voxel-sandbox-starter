@@ -213,7 +213,11 @@ export class BlockWorld {
       }
       best?.root.blocks.push(block);
     }
-    for(const root of roots) this.registerTree(root.x,root.y,root.z,root.blocks);
+    // A vertical wood pillar alone is not treated as a tree. Require at least
+    // one nearby foliage block so player-built structures stay rigid.
+    for(const root of roots) {
+      if(root.blocks.some(block=>block.type==='leaves')) this.registerTree(root.x,root.y,root.z,root.blocks);
+    }
   }
 
   private createCrystalSanctuary(x:number,z:number):void {
@@ -269,6 +273,16 @@ export class BlockWorld {
     if (column?.size === 0) this.blocksByColumn.delete(columnKey);
     this.markCollisionColumnChanged(block.x, block.z);
     return true;
+  }
+
+  /** Tree sway metadata must be refreshed when players add/remove wood or foliage. */
+  private rebuildAfterBlockEdit(type:BlockType):void {
+    if(type==='wood'||type==='leaves') {
+      this.rebuildTreeMetadata([...this.blocks.values()]);
+      this.rebuildMeshes();
+      return;
+    }
+    this.rebuildMeshes([type]);
   }
 
   /** Rebuild only the affected material batch when a single block changes. */
@@ -413,7 +427,7 @@ export class BlockWorld {
     if(!block) return null;
     const removed={...block};
     this.remove(block);
-    this.rebuildMeshes([block.type]);
+    this.rebuildAfterBlockEdit(block.type);
     return removed;
   }
 
@@ -429,7 +443,7 @@ export class BlockWorld {
     const placed={...candidate,type};
     if(!this.isValidPlacement(placed,playerPosition)) return null;
     this.add(placed);
-    this.rebuildMeshes([type]);
+    this.rebuildAfterBlockEdit(type);
     return placed;
   }
 
@@ -443,13 +457,13 @@ export class BlockWorld {
     if(action==='remove') {
       const existing=this.blocks.get(key);
       if(existing&&this.remove(existing)) {
-        this.rebuildMeshes([existing.type]);
+        this.rebuildAfterBlockEdit(existing.type);
       }
       return;
     }
     if(this.blocks.has(key)||Math.abs(block.x)>WORLD_RADIUS+2||Math.abs(block.z)>WORLD_RADIUS+2||block.y < -3||block.y>32) return;
     this.add({...block});
-    this.rebuildMeshes([block.type]);
+    this.rebuildAfterBlockEdit(block.type);
   }
 
   serialize():BlockRecord[] {

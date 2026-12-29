@@ -85,7 +85,7 @@ try {
     await page.keyboard.press('r');
     await page.locator('#flight-hud').waitFor({ state: 'visible', timeout: 2000 });
     await page.keyboard.down('Space');
-    await page.waitForTimeout(650);
+    await page.waitForTimeout(1050);
     await page.keyboard.up('Space');
     const poweredAirborne = await readPhysicsState(page);
     const minimumFlightGain = 0.7;

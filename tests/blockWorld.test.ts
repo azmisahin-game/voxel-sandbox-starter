@@ -120,6 +120,46 @@ describe('voxel block interactions',()=>{
     }
   });
 
+  it('makes a player-built wood-and-leaves tree sway after block placement',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      world.load([{x:14,y:0,z:10,type:'stone'}],1337);
+      for(let y=1;y<=4;y++) {
+        world.applyRemoteBlockEdit('place',{x:10,y,z:10,type:'wood'});
+      }
+      world.applyRemoteBlockEdit('place',{x:11,y:3,z:10,type:'leaves'});
+
+      const wood=scene.children.find(item=>item.name==='blocks-wood') as THREE.InstancedMesh;
+      const leaves=scene.children.find(item=>item.name==='blocks-leaves') as THREE.InstancedMesh;
+      const stone=scene.children.find(item=>item.name==='blocks-stone') as THREE.InstancedMesh;
+      expect(wood.count).toBe(4);
+      expect(leaves.count).toBe(1);
+
+      const woodBefore=new THREE.Matrix4();
+      const leafBefore=new THREE.Matrix4();
+      const stoneBefore=new THREE.Matrix4();
+      const woodAfter=new THREE.Matrix4();
+      const leafAfter=new THREE.Matrix4();
+      const stoneAfter=new THREE.Matrix4();
+      wood.getMatrixAt(3,woodBefore);
+      leaves.getMatrixAt(0,leafBefore);
+      stone.getMatrixAt(0,stoneBefore);
+
+      expect(world.reactToTreeImpact(10,9,0,1,1000)).toBe(true);
+      world.update(1016,0.016);
+      wood.getMatrixAt(3,woodAfter);
+      leaves.getMatrixAt(0,leafAfter);
+      stone.getMatrixAt(0,stoneAfter);
+
+      expect(woodAfter.equals(woodBefore)).toBe(false);
+      expect(leafAfter.equals(leafBefore)).toBe(false);
+      expect(stoneAfter.equals(stoneBefore)).toBe(true);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('makes a contacted tree sway without moving nearby stone blocks',()=>{
     const scene=new THREE.Scene();
     const world=new BlockWorld(scene);
