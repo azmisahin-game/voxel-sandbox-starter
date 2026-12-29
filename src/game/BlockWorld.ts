@@ -36,6 +36,7 @@ export class BlockWorld {
   private collisionRevisionValue = 0;
   private collisionResetRequired = true;
   private readonly changedCollisionColumns = new Set<string>();
+  private readonly terrainSurfaceByColumn = new Map<string,number>();
   private readonly treeMotions = new Map<string, TreeMotion>();
   private readonly treeRootByBlockKey = new Map<string, string>();
   private readonly treeInstancesByRoot = new Map<string, TreeInstanceRef[]>();
@@ -131,6 +132,7 @@ export class BlockWorld {
     this.seed=Math.trunc(seed);
     this.blocks.clear();
     this.blocksByColumn.clear();
+    this.terrainSurfaceByColumn.clear();
     this.treeMotions.clear();
     this.treeRootByBlockKey.clear();
     this.treeInstancesByRoot.clear();
@@ -140,6 +142,7 @@ export class BlockWorld {
     for(let x=-WORLD_RADIUS;x<=WORLD_RADIUS;x++) {
       for(let z=-WORLD_RADIUS;z<=WORLD_RADIUS;z++) {
         this.add({x,y:0,z,type:'grass'});
+        this.terrainSurfaceByColumn.set(collisionColumnKey(x,z),0);
         this.add({x,y:-1,z,type:'dirt'});
         this.add({x,y:-2,z,type:'stone'});
       }
@@ -149,6 +152,7 @@ export class BlockWorld {
 
   generate(seed:number):void {
     this.seed=Math.trunc(seed); this.blocks.clear(); this.blocksByColumn.clear();
+    this.terrainSurfaceByColumn.clear();
     this.treeMotions.clear(); this.treeRootByBlockKey.clear(); this.treeInstancesByRoot.clear();
     this.collisionResetRequired=true; this.changedCollisionColumns.clear(); this.collisionRevisionValue+=1;
     for(let x=-WORLD_RADIUS;x<=WORLD_RADIUS;x++) for(let z=-WORLD_RADIUS;z<=WORLD_RADIUS;z++) {
@@ -157,6 +161,7 @@ export class BlockWorld {
       const surface:BlockType=biome==='sun-dunes'?'sand':biome==='frost-peaks'&&top>=4?'snow':'grass';
       const underlay:BlockType=surface==='sand'?'sand':'dirt';
       this.add({x,y:top,z,type:surface});
+      this.terrainSurfaceByColumn.set(collisionColumnKey(x,z),top);
       this.add({x,y:top-1,z,type:underlay});
       this.add({x,y:top-2,z,type:'stone'});
 
@@ -291,6 +296,14 @@ export class BlockWorld {
     const key = blockKey(block.x, block.y, block.z);
     if (!this.blocks.delete(key)) return false;
     const columnKey = collisionColumnKey(block.x, block.z);
+    if(this.terrainSurfaceByColumn.get(columnKey)===block.y
+      &&(block.type==='grass'||block.type==='sand'||block.type==='snow')) {
+      const below=this.blocks.get(blockKey(block.x,block.y-1,block.z));
+      const foundation=this.blocks.get(blockKey(block.x,block.y-2,block.z));
+      if((below?.type==='dirt'||below?.type==='sand')) this.terrainSurfaceByColumn.set(columnKey,below.y);
+      else if(foundation?.type==='stone') this.terrainSurfaceByColumn.set(columnKey,foundation.y);
+      else this.terrainSurfaceByColumn.delete(columnKey);
+    }
     const column = this.blocksByColumn.get(columnKey);
     column?.delete(block.y);
     if (column?.size === 0) this.blocksByColumn.delete(columnKey);
@@ -356,19 +369,35 @@ export class BlockWorld {
     }
   }
 
-  /** Height of the highest solid block in the actual column, not procedural terrain. */
+  /** Returns the original ground level, independently of player-built structures. */
   surfaceHeight(x:number,z:number):number {
-    const column=this.blocksByColumn.get(collisionColumnKey(Math.round(x),Math.round(z)));
-    if(!column) return -3;
-    let ground=Number.POSITIVE_INFINITY;
-    for(const block of column.values()) {
-      // The original terrain surface is the lowest surface block in this column.
-      // A player-built grassy roof or tower must not redefine the ground height.
-      if(block.type==='grass'||block.type==='sand'||block.type==='snow') {
-        ground=Math.min(ground,block.y);
+    return this.terrainSurfaceByColumn.get(collisionColumnKey(Math.round(x),Math.round(z)))??-3;
+  }
+
+  /** Reconstruct original terrain columns from their surface + two foundation layers. */
+  private rebuildTerrainSurfaceIndex(records:BlockRecord[]):void {
+    this.terrainSurfaceByColumn.clear();
+    const byKey=new Map(records.map(block=>[blockKey(block.x,block.y,block.z),block]));
+    const setHighest=(x:number,z:number,y:number)=>{
+      const key=collisionColumnKey(x,z);
+      const current=this.terrainSurfaceByColumn.get(key);
+      if(current===undefined||y>current) this.terrainSurfaceByColumn.set(key,y);
+    };
+    for(const block of records) {
+      if(block.type!=='grass'&&block.type!=='sand'&&block.type!=='snow') continue;
+      const underlay=byKey.get(blockKey(block.x,block.y-1,block.z));
+      const foundation=byKey.get(blockKey(block.x,block.y-2,block.z));
+      if((underlay?.type==='dirt'||underlay?.type==='sand')&&foundation?.type==='stone') {
+        setHighest(block.x,block.z,block.y);
       }
     }
-    return Number.isFinite(ground)?ground:-3;
+    // If the original surface block was mined, its dirt/sand underlay becomes ground.
+    for(const block of records) {
+      if(block.type!=='dirt'&&block.type!=='sand') continue;
+      const above=byKey.get(blockKey(block.x,block.y+1,block.z));
+      const foundation=byKey.get(blockKey(block.x,block.y-1,block.z));
+      if(!above&&foundation?.type==='stone') setHighest(block.x,block.z,block.y);
+    }
   }
 
   /** Test the player's full body volume against every solid block it overlaps. */
@@ -511,10 +540,12 @@ export class BlockWorld {
     this.seed=seed;
     this.blocks.clear();
     this.blocksByColumn.clear();
+    this.terrainSurfaceByColumn.clear();
     this.collisionResetRequired=true;
     this.changedCollisionColumns.clear();
     this.collisionRevisionValue+=1;
     for(const block of records) this.add({...block});
+    this.rebuildTerrainSurfaceIndex(records);
     this.rebuildTreeMetadata(records);
     this.rebuildMeshes();
     return true;

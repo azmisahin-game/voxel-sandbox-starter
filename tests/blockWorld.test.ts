@@ -28,6 +28,9 @@ describe('voxel block interactions',()=>{
       }
       world.applyRemoteBlockEdit('place',{x:0,y:8,z:0,type:'grass'});
       expect(world.surfaceHeight(0,0)).toBe(0);
+      const savedBlocks=world.serialize();
+      expect(world.load(savedBlocks,1337)).toBe(true);
+      expect(world.surfaceHeight(0,0)).toBe(0);
       expect(world.surfaceHeight(25,25)).toBe(-3);
     } finally {
       world.dispose();
