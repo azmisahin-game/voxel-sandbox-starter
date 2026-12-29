@@ -38,6 +38,14 @@ const friendsLock=$('#friends-lock') as HTMLButtonElement;
 const friendsCloseRoom=$('#friends-close-room') as HTMLButtonElement;
 const questHud=$('#quest-hud');
 const questProgress=$('#quest-progress');
+const flightHud=$('#flight-hud');
+const flightEnergyFill=$('#flight-energy-fill') as HTMLElement;
+const flightEnergyValue=$('#flight-energy-value');
+const flightTouch=$('#touch-flight') as HTMLButtonElement;
+const touchDescend=$('#touch-descend') as HTMLButtonElement;
+const touchBreak=$('#touch-break') as HTMLButtonElement;
+const touchPlace=$('#touch-place') as HTMLButtonElement;
+const touchJumpButton=$('#touch-jump') as HTMLButtonElement;
 const guideTalk=$('#guide-talk') as HTMLButtonElement;
 const guideDialog=$('#guide-dialog');
 const guideDialogText=$('#guide-dialog-text');
@@ -715,7 +723,6 @@ $('#import-file').addEventListener('change',async event=>{
   } catch { message('Bu dosya geçerli bir Little Realms dünya yedeği değil.'); }
   input.value='';
 });
-const touchBreak=$('#touch-break') as HTMLButtonElement;
 let mineRepeatTimer=0;
 const stopTouchMining=()=>{
   if(mineRepeatTimer) window.clearInterval(mineRepeatTimer);
@@ -735,11 +742,11 @@ touchBreak.addEventListener('pointercancel',stopTouchMining);
 touchBreak.addEventListener('lostpointercapture',stopTouchMining);
 window.addEventListener('pointerup',stopTouchMining);
 window.addEventListener('pointercancel',stopTouchMining);
-$('#touch-place').addEventListener('pointerdown',event=>{
+touchPlace.addEventListener('pointerdown',event=>{
   event.preventDefault();
   placeBlock();
 });
-const touchJump=$('#touch-jump') as HTMLButtonElement;
+const touchJump=touchJumpButton;
 let glidePointer:number|null=null;
 touchJump.addEventListener('pointerdown',event=>{
   event.preventDefault();
@@ -760,6 +767,30 @@ touchJump.addEventListener('pointercancel',releaseGlide);
 touchJump.addEventListener('lostpointercapture',releaseGlide);
 window.addEventListener('pointerup',releaseGlide);
 window.addEventListener('pointercancel',releaseGlide);
+flightTouch.addEventListener('click',()=>{
+  const wasFlying=player.isFlying;
+  const started=player.toggleFlight();
+  if(!started&&!wasFlying) message('Uçuş enerjin azaldı. Yeniden dolması için yere in.');
+});
+let descendPointer:number|null=null;
+touchDescend.addEventListener('pointerdown',event=>{
+  event.preventDefault();
+  descendPointer=event.pointerId;
+  try { touchDescend.setPointerCapture(event.pointerId); } catch {
+    // Window-level release listeners keep this control reliable without pointer capture.
+  }
+  player.setDescendHeld(true);
+});
+const releaseDescend=(event:PointerEvent)=>{
+  if(event.pointerId!==descendPointer) return;
+  descendPointer=null;
+  player.setDescendHeld(false);
+};
+touchDescend.addEventListener('pointerup',releaseDescend);
+touchDescend.addEventListener('pointercancel',releaseDescend);
+touchDescend.addEventListener('lostpointercapture',releaseDescend);
+window.addEventListener('pointerup',releaseDescend);
+window.addEventListener('pointercancel',releaseDescend);
 
 copyInviteButton.addEventListener('click',async()=>{
   if(!friendsInviteLink.value) return;
@@ -823,6 +854,8 @@ const resetTouchInput=()=>{
   stopTouchMining();
   glidePointer=null;
   player.setGlideHeld(false);
+  descendPointer=null;
+  player.setDescendHeld(false);
   joystickPointer=null;
   player.setJoystick(0,0);
   knob.style.transform='translate(0,0)';
@@ -874,6 +907,8 @@ if(performanceOverlay) {
 }
 let perfWindowStarted=performance.now();
 let perfFrames=0;
+let lastFlightUiUpdate=0;
+let lastFlightUiState:boolean|null=null;
 let perfWorstFrame=0;
 let perfSlowFrames=0;
 renderer.setAnimationLoop(now=>{
@@ -912,6 +947,27 @@ renderer.setAnimationLoop(now=>{
 
   if(active) {
     player.update(dt);
+    const flying=player.isFlying;
+    if(flying!==lastFlightUiState) {
+      if(lastFlightUiState===false&&flying) message('Rüzgâr pelerinini açtın. Gökyüzü seni bekliyor!');
+      if(lastFlightUiState===true&&!flying) message('Uçuş sona erdi. Yere indiğinde enerjin yenilenir.');
+      flightTouch.classList.toggle('selected',flying);
+      flightTouch.setAttribute('aria-pressed',String(flying));
+      flightTouch.innerHTML=flying?'✧<small>Uçuşu bırak</small>':'✦<small>Uçuş</small>';
+      touchDescend.hidden=!flying;
+      touchBreak.hidden=flying;
+      touchPlace.hidden=flying;
+      const jumpLabel=touchJumpButton.querySelector('small');
+      if(jumpLabel) jumpLabel.textContent=flying?'Yüksel':'Zıpla / Süzül';
+      lastFlightUiState=flying;
+    }
+    if(now-lastFlightUiUpdate>=100) {
+      const energy=player.flightEnergyPercent;
+      flightHud.hidden=!flying&&energy>=100;
+      flightEnergyFill.style.width=`${energy}%`;
+      flightEnergyValue.textContent=`${energy}%`;
+      lastFlightUiUpdate=now;
+    }
     const bump=player.consumeBumpEvent();
     if(bump) world.reactToTreeImpact(bump.x,bump.z,bump.directionX,bump.directionZ,now);
     // Picking across the instanced world is CPU work; 10 Hz is enough for this visual preview.
@@ -932,8 +988,8 @@ renderer.setAnimationLoop(now=>{
   if(active) {
     const localPosition=player.snapshot();
     localAvatar.setPose(localPosition,localPosition.yaw);
-    localAvatar.updateAnimation(worldTime,player.isMoving,player.isGliding);
-    audio.setGliding(player.isGliding);
+    localAvatar.updateAnimation(worldTime,player.isMoving,player.isGliding||player.isFlying);
+    audio.setGliding(player.isGliding||player.isFlying);
   }
   for(const avatar of remoteAvatars.values()) {
     avatar.model.group.position.lerp(avatar.target,Math.min(dt*8,1));
