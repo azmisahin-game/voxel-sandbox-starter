@@ -255,4 +255,48 @@ describe('touch input regression coverage', () => {
     expect(player.consumeFallRecoveryEvent()).toBe(false);
   });
 
+  it('takes off, climbs while lift is held, and spends wind energy', () => {
+    installBrowserMocks();
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+    );
+    const start = player.snapshot();
+
+    expect(player.toggleFlight()).toBe(true);
+    expect(player.isFlying).toBe(true);
+    player.setGlideHeld(true);
+    player.setJoystick(0, 1);
+    for (let frame = 0; frame < 60; frame += 1) player.update(1 / 60);
+
+    expect(player.snapshot().y).toBeGreaterThan(start.y + 3);
+    expect(player.snapshot().z).toBeLessThan(start.z - 3);
+    expect(player.flightEnergyPercent).toBeLessThan(100);
+
+    expect(player.toggleFlight()).toBe(false);
+    expect(player.isFlying).toBe(false);
+  });
+
+  it('lands when downward thrust is held and recharges wind energy on the ground', () => {
+    installBrowserMocks();
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+    );
+    player.restore({ x: 0, y: 5, z: 0, yaw: 0, pitch: 0 });
+    expect(player.toggleFlight()).toBe(true);
+    player.setDescendHeld(true);
+
+    for (let frame = 0; frame < 240 && player.isFlying; frame += 1) {
+      player.update(1 / 60);
+    }
+
+    player.setDescendHeld(false);
+    expect(player.isFlying).toBe(false);
+    expect(player.snapshot().y).toBeCloseTo(2.15, 2);
+    expect(player.flightEnergyPercent).toBeGreaterThan(80);
+  });
+
 });
