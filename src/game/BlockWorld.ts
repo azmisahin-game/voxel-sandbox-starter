@@ -17,9 +17,11 @@ type TreeMotion = {
   active: boolean;
 };
 type TreeInstanceRef = { mesh: THREE.InstancedMesh; index: number; block: BlockRecord };
+const collisionColumnKey = (x: number, z: number): string => `${x},${z}`;
 
 export class BlockWorld {
   private readonly blocks = new Map<string,BlockRecord>();
+  private readonly blocksByColumn = new Map<string, Map<number, BlockRecord>>();
   private readonly meshes:THREE.InstancedMesh[] = [];
   private readonly instanceKeys = new Map<THREE.InstancedMesh,string[]>();
   private readonly meshTypes = new Map<THREE.InstancedMesh,BlockType>();
@@ -60,22 +62,19 @@ export class BlockWorld {
     const maxZ = minZ + PHYSICS_COLLISION_CHUNK_SIZE - 1;
     for (let x = minX; x <= maxX; x += 1) {
       for (let z = minZ; z <= maxZ; z += 1) {
-        for (let y = -64; y <= 256; y += 1) {
-          const block = this.blocks.get(blockKey(x, y, z));
-          if (block) records.push({ ...block });
-        }
+        const column = this.blocksByColumn.get(collisionColumnKey(x, z));
+        if (!column) continue;
+        for (const block of column.values()) records.push({ ...block });
       }
     }
     return records;
   }
 
   collisionColumnRecords(x: number, z: number): BlockRecord[] {
-    const records: BlockRecord[] = [];
-    for (let y = -64; y <= 256; y += 1) {
-      const block = this.blocks.get(blockKey(x, y, z));
-      if (block) records.push({ ...block });
-    }
-    return records;
+    const column = this.blocksByColumn.get(collisionColumnKey(x, z));
+    return column
+      ? [...column.values()].sort((a, b) => a.y - b.y).map(block => ({ ...block }))
+      : [];
   }
 
   private markCollisionColumnChanged(x: number, z: number): void {
@@ -128,7 +127,7 @@ export class BlockWorld {
   }
 
   generate(seed:number):void {
-    this.seed=Math.trunc(seed); this.blocks.clear();
+    this.seed=Math.trunc(seed); this.blocks.clear(); this.blocksByColumn.clear();
     this.treeMotions.clear(); this.treeRootByBlockKey.clear(); this.treeInstancesByRoot.clear();
     this.collisionResetRequired=true; this.changedCollisionColumns.clear(); this.collisionRevisionValue+=1;
     for(let x=-WORLD_RADIUS;x<=WORLD_RADIUS;x++) for(let z=-WORLD_RADIUS;z<=WORLD_RADIUS;z++) {
@@ -243,8 +242,33 @@ export class BlockWorld {
   }
 
   private add(block:BlockRecord):void {
-    this.blocks.set(blockKey(block.x,block.y,block.z),block);
-    this.markCollisionColumnChanged(block.x,block.z);
+    const key = blockKey(block.x, block.y, block.z);
+    const existing = this.blocks.get(key);
+    if (existing) {
+      const previousColumn = this.blocksByColumn.get(collisionColumnKey(existing.x, existing.z));
+      previousColumn?.delete(existing.y);
+      if (previousColumn?.size === 0) this.blocksByColumn.delete(collisionColumnKey(existing.x, existing.z));
+    }
+    this.blocks.set(key, block);
+    const columnKey = collisionColumnKey(block.x, block.z);
+    let column = this.blocksByColumn.get(columnKey);
+    if (!column) {
+      column = new Map<number, BlockRecord>();
+      this.blocksByColumn.set(columnKey, column);
+    }
+    column.set(block.y, block);
+    this.markCollisionColumnChanged(block.x, block.z);
+  }
+
+  private remove(block:BlockRecord):boolean {
+    const key = blockKey(block.x, block.y, block.z);
+    if (!this.blocks.delete(key)) return false;
+    const columnKey = collisionColumnKey(block.x, block.z);
+    const column = this.blocksByColumn.get(columnKey);
+    column?.delete(block.y);
+    if (column?.size === 0) this.blocksByColumn.delete(columnKey);
+    this.markCollisionColumnChanged(block.x, block.z);
+    return true;
   }
 
   /** Rebuild only the affected material batch when a single block changes. */
@@ -388,8 +412,7 @@ export class BlockWorld {
     const block=this.recordFromHit(hit);
     if(!block) return null;
     const removed={...block};
-    this.blocks.delete(blockKey(block.x,block.y,block.z));
-    this.markCollisionColumnChanged(block.x,block.z);
+    this.remove(block);
     this.rebuildMeshes([block.type]);
     return removed;
   }
@@ -419,8 +442,7 @@ export class BlockWorld {
     const key=blockKey(block.x,block.y,block.z);
     if(action==='remove') {
       const existing=this.blocks.get(key);
-      if(existing&&this.blocks.delete(key)) {
-        this.markCollisionColumnChanged(existing.x,existing.z);
+      if(existing&&this.remove(existing)) {
         this.rebuildMeshes([existing.type]);
       }
       return;
@@ -440,6 +462,7 @@ export class BlockWorld {
     if (!Number.isSafeInteger(seed) || !isBlockRecordList(records)) return false;
     this.seed=seed;
     this.blocks.clear();
+    this.blocksByColumn.clear();
     this.collisionResetRequired=true;
     this.changedCollisionColumns.clear();
     this.collisionRevisionValue+=1;
@@ -526,6 +549,7 @@ export class BlockWorld {
     for(const material of this.materials.values()) material.dispose();
     this.materials.clear();
     this.blocks.clear();
+    this.blocksByColumn.clear();
   }
 
   get count():number { return this.blocks.size; }

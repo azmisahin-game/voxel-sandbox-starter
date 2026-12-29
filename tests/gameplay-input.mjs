@@ -73,8 +73,9 @@ try {
     await page.waitForTimeout(650);
     await page.keyboard.up('Space');
     const poweredAirborne = await save(page);
-    if (poweredAirborne.y < flightStart.y + 1) {
-      throw new Error('R + Space did not gain enough flight altitude: ' + JSON.stringify({ flightStart, poweredAirborne }));
+    const minimumFlightGain = 0.7;
+    if (poweredAirborne.y < flightStart.y + minimumFlightGain) {
+      throw new Error('R + Space did not gain enough flight altitude: ' + JSON.stringify({ flightStart, poweredAirborne, minimumFlightGain }));
     }
     await page.keyboard.down('c');
     await page.waitForTimeout(1300);

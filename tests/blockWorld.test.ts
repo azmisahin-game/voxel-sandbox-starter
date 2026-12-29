@@ -27,6 +27,38 @@ describe('voxel block interactions',()=>{
     }
   });
 
+  it('keeps collision column and chunk indexes in sync with edits',()=>{
+    const scene=new THREE.Scene();
+    const world=new BlockWorld(scene);
+    try {
+      world.load([
+        {x:0,y:0,z:0,type:'stone'},
+        {x:0,y:12,z:0,type:'wood'},
+        {x:7,y:-4,z:7,type:'sand'},
+        {x:8,y:1,z:8,type:'crystal'},
+      ],1337);
+
+      const chunk = world.collisionChunkRecords(2,2);
+      expect(chunk.map(block=>`${block.x},${block.y},${block.z}`).sort()).toEqual([
+        '0,0,0',
+        '0,12,0',
+        '7,-4,7',
+      ]);
+      expect(world.collisionColumnRecords(0,0).map(block=>block.y)).toEqual([0,12]);
+      expect(world.collisionChunkRecords(3,3)).toEqual([
+        {x:8,y:1,z:8,type:'crystal'},
+      ]);
+
+      world.applyRemoteBlockEdit('remove',{x:0,y:0,z:0,type:'stone'});
+      world.applyRemoteBlockEdit('place',{x:0,y:6,z:0,type:'glowstone'});
+
+      expect(world.collisionColumnRecords(0,0).map(block=>block.y)).toEqual([6,12]);
+      expect(world.collisionChunkRecords(2,2).map(block=>block.y).sort((a,b)=>a-b)).toEqual([-4,6,12]);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('rejects an invalid world load without destroying the current world',()=>{
     const scene=new THREE.Scene();
     const world=new BlockWorld(scene);
