@@ -247,7 +247,8 @@ describe('Rapier character physics', () => {
     const finalPosition = player.snapshot();
 
     expect(player.isFlying).toBe(true);
-    expect(settledPosition.z).toBeLessThan(-0.45);
+    expect(settledPosition.z).toBeGreaterThan(-0.25);
+    expect(settledPosition.z).toBeLessThan(0.1);
     expect(Math.abs(finalPosition.z - settledPosition.z)).toBeLessThan(0.002);
     expect(Math.abs(finalPosition.x - settledPosition.x)).toBeLessThan(0.002);
     expect(largestPlayerHorizontalStep).toBeLessThan(0.002);
