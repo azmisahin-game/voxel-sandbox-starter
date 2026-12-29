@@ -123,7 +123,28 @@ export class BlockWorld {
     this.placementPreview.renderOrder=4;
     this.scene.add(this.placementPreview);
 
-    this.generate(1337);
+    this.generateBuildWorld(1337);
+  }
+
+  /** A level, empty 39×39 plot: players decide what belongs in their world. */
+  generateBuildWorld(seed:number):void {
+    this.seed=Math.trunc(seed);
+    this.blocks.clear();
+    this.blocksByColumn.clear();
+    this.treeMotions.clear();
+    this.treeRootByBlockKey.clear();
+    this.treeInstancesByRoot.clear();
+    this.collisionResetRequired=true;
+    this.changedCollisionColumns.clear();
+    this.collisionRevisionValue+=1;
+    for(let x=-WORLD_RADIUS;x<=WORLD_RADIUS;x++) {
+      for(let z=-WORLD_RADIUS;z<=WORLD_RADIUS;z++) {
+        this.add({x,y:0,z,type:'grass'});
+        this.add({x,y:-1,z,type:'dirt'});
+        this.add({x,y:-2,z,type:'stone'});
+      }
+    }
+    this.rebuildMeshes();
   }
 
   generate(seed:number):void {
@@ -333,8 +354,15 @@ export class BlockWorld {
     }
   }
 
+  /** Height of the highest solid block in the actual column, not procedural terrain. */
   surfaceHeight(x:number,z:number):number {
-    return terrainHeight(Math.round(x),Math.round(z),this.seed);
+    const column=this.blocksByColumn.get(collisionColumnKey(Math.round(x),Math.round(z)));
+    if(!column) return -3;
+    let highest=Number.NEGATIVE_INFINITY;
+    for(const block of column.values()) {
+      if(block.type!=='leaves') highest=Math.max(highest,block.y);
+    }
+    return Number.isFinite(highest)?highest:-3;
   }
 
   /** Test the player's full body volume against every solid block it overlaps. */

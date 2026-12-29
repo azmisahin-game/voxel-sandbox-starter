@@ -34,7 +34,9 @@ export class FriendlyCreatures {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly surfaceHeight: (x:number,z:number)=>number,
+    enabled=true,
   ) {
+    if(!enabled) return;
     const bunnySpots = [
       {x:-2,z:-8},
       {x:4,z:8},

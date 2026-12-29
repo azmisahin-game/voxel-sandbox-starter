@@ -166,6 +166,7 @@ describe('touch input regression coverage', () => {
   it('keeps the player outside a real tree canopy while jumping towards it', () => {
     installBrowserMocks();
     const world = new BlockWorld(new THREE.Scene());
+    world.generate(1337);
     const camera = new THREE.PerspectiveCamera();
     const player = new PlayerController(
       camera,
@@ -198,6 +199,7 @@ describe('touch input regression coverage', () => {
   it('moves a saved player out of a tree trunk before gameplay resumes', () => {
     installBrowserMocks();
     const world = new BlockWorld(new THREE.Scene());
+    world.generate(1337);
     const camera = new THREE.PerspectiveCamera();
     const player = new PlayerController(
       camera,
@@ -207,9 +209,12 @@ describe('touch input regression coverage', () => {
     );
     const treeX = -7;
     const treeZ = 3;
+    const groundY=world.serialize().find(block=>
+      block.x===treeX&&block.z===treeZ&&['grass','sand','snow'].includes(block.type)
+    )?.y??0;
     player.restore({
       x: treeX,
-      y: world.surfaceHeight(treeX, treeZ) + PLAYER_STANDING_HEIGHT,
+      y: groundY + PLAYER_STANDING_HEIGHT,
       z: treeZ,
       yaw: 0.4,
       pitch: -0.18,

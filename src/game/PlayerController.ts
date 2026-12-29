@@ -38,6 +38,7 @@ export class PlayerController {
   private gliding = false;
   private moving = false;
   private paused = false;
+  private firstPersonView = false;
   private lookPointer: number | null = null;
   private lastTouchX = 0;
   private lastTouchY = 0;
@@ -65,6 +66,16 @@ export class PlayerController {
 
   get isGliding(): boolean {
     return this.gliding;
+  }
+
+  get isFirstPersonView():boolean {
+    return this.firstPersonView;
+  }
+
+  setFirstPersonView(enabled:boolean):void {
+    if(this.firstPersonView===enabled) return;
+    this.firstPersonView=enabled;
+    this.syncCamera(this.renderPosition);
   }
 
   get isFlying(): boolean {
@@ -640,6 +651,17 @@ export class PlayerController {
     // The camera follows the interpolated render pose, never the raw fixed-step
     // simulation position. Small collision corrections therefore do not shake
     // the whole rendered world from one frame to the next.
+    if(this.firstPersonView) {
+      const eye=new THREE.Vector3(position.x,position.y+0.12,position.z);
+      const direction=new THREE.Vector3(
+        -Math.sin(this.yaw)*Math.cos(this.pitch),
+        Math.sin(this.pitch),
+        -Math.cos(this.yaw)*Math.cos(this.pitch),
+      );
+      this.camera.position.copy(eye);
+      this.camera.lookAt(eye.add(direction));
+      return;
+    }
     const focus = new THREE.Vector3(position.x, position.y - PLAYER_CAMERA_FOCUS_OFFSET, position.z);
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));

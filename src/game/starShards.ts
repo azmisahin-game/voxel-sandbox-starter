@@ -28,7 +28,9 @@ export class StarShardHunt {
   constructor(
     private readonly scene:THREE.Scene,
     surfaceHeight:(x:number,z:number)=>number,
+    enabled=true,
   ) {
+    if(!enabled) return;
     for(const spot of STAR_SHARD_SPOTS) {
       const group=new THREE.Group();
       const crystal=new THREE.Mesh(this.crystalGeometry,this.crystalMaterial);

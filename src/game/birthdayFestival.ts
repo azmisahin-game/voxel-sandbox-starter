@@ -15,8 +15,9 @@ export class BirthdayFestival {
     private readonly scene:THREE.Scene,
     surfaceHeight:(x:number,z:number)=>number,
     date:Date=new Date(),
+    enabled=true,
   ) {
-    if(!isBirthdayFestivalDate(date)) return;
+    if(!enabled||!isBirthdayFestivalDate(date)) return;
     this.active=true;
     this.createBanner(surfaceHeight);
     this.createCake(surfaceHeight);

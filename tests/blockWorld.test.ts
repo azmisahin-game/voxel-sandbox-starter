@@ -16,6 +16,22 @@ function createTargetWorld():{world:BlockWorld;camera:THREE.PerspectiveCamera;sc
 }
 
 describe('voxel block interactions',()=>{
+  it('starts with a flat empty build plot and no generated landmarks or trees',()=>{
+    const world=new BlockWorld(new THREE.Scene());
+    try {
+      const blocks=world.serialize();
+      expect(blocks).toHaveLength(39*39*3);
+      expect(blocks.every(block=>block.y<=0)).toBe(true);
+      expect(blocks.some(block=>block.type==='wood'||block.type==='leaves'||block.type==='crystal')).toBe(false);
+      for(const [x,z] of [[-19,-19],[0,0],[19,19]]) {
+        expect(world.surfaceHeight(x!,z!)).toBe(0);
+      }
+      expect(world.surfaceHeight(25,25)).toBe(-3);
+    } finally {
+      world.dispose();
+    }
+  });
+
   it('preserves the loaded world seed for future saves',()=>{
     const scene=new THREE.Scene();
     const world=new BlockWorld(scene);

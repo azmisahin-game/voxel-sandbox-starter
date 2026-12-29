@@ -33,6 +33,7 @@ export class GuideSpirit {
   constructor(
     private readonly scene:THREE.Scene,
     surfaceHeight:(x:number,z:number)=>number,
+    private readonly enabled=true,
   ) {
     const body=new THREE.Mesh(this.bodyGeometry,this.bodyMaterial);
     body.scale.set(1,1.08,0.9);
@@ -68,10 +69,11 @@ export class GuideSpirit {
     this.baseY=surfaceHeight(2,2)+1.35;
     this.group.position.set(2,this.baseY,2);
     this.group.rotation.y=-0.55;
-    this.scene.add(this.group);
+    if(this.enabled) this.scene.add(this.group);
   }
 
   isNearby(player:GuidePoint):boolean {
+    if(!this.enabled) return false;
     return Math.hypot(player.x-this.group.position.x,player.z-this.group.position.z)<3.6
       &&Math.abs(player.y-this.group.position.y)<4.5;
   }
@@ -83,6 +85,7 @@ export class GuideSpirit {
   }
 
   update(timeMs:number):void {
+    if(!this.enabled) return;
     const time=timeMs/1000;
     this.group.position.y=this.baseY+Math.sin(time*1.65)*0.16;
     this.group.rotation.y=-0.55+Math.sin(time*0.42)*0.24;
