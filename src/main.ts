@@ -7,7 +7,7 @@ import { StarShardHunt, type StarShardId } from './game/starShards';
 import { GuideSpirit } from './game/guideSpirit';
 import { PlayerController } from './game/PlayerController';
 import { RapierCharacterPhysics } from './game/RapierCharacterPhysics';
-import { PLAYER_AVATAR_ROOT_OFFSET } from './game/playerBounds';
+import { PLAYER_AVATAR_ROOT_OFFSET, PLAYER_STANDING_HEIGHT } from './game/playerBounds';
 import { CharacterAvatar, type CharacterAppearance } from './game/CharacterAvatar';
 import { GameAudio } from './game/audio';
 import { ArtStudio, ART_PALETTE } from './game/artStudio';
@@ -48,6 +48,8 @@ const flightTouch=$('#touch-flight') as HTMLButtonElement;
 const touchDescend=$('#touch-descend') as HTMLButtonElement;
 const touchBreak=$('#touch-break') as HTMLButtonElement;
 const touchPlace=$('#touch-place') as HTMLButtonElement;
+const viewToggle=$('#toggle-view') as HTMLButtonElement;
+const continueWorldButton=$('#continue-world') as HTMLButtonElement;
 const touchJumpButton=$('#touch-jump') as HTMLButtonElement;
 const guideTalk=$('#guide-talk') as HTMLButtonElement;
 const guideDialog=$('#guide-dialog');
@@ -99,6 +101,7 @@ const worldFog=new THREE.Fog(daySky,34,76);
 scene.background=daySky.clone();
 scene.fog=worldFog;
 const camera=new THREE.PerspectiveCamera(72,window.innerWidth/window.innerHeight,0.1,120);
+scene.add(camera);
 const hemisphere=new THREE.HemisphereLight(0xe5f7ff,0x71895a,2);
 scene.add(hemisphere);
 const sun=new THREE.DirectionalLight(0xfff3d7,2.2);
@@ -126,10 +129,10 @@ const world=new BlockWorld(scene);
 const playerPhysics=await RapierCharacterPhysics.create(world.serialize(),(x,z)=>world.surfaceHeight(x,z));
 world.consumeCollisionChanges();
 let physicsCollisionRevision=world.collisionRevision;
-const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z));
-const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z));
-const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z));
-const guideSpirit=new GuideSpirit(scene,(x,z)=>world.surfaceHeight(x,z));
+const creatures=new FriendlyCreatures(scene,(x,z)=>world.surfaceHeight(x,z),false);
+const birthdayFestival=new BirthdayFestival(scene,(x,z)=>world.surfaceHeight(x,z),new Date(),false);
+const starShardHunt=new StarShardHunt(scene,(x,z)=>world.surfaceHeight(x,z),false);
+const guideSpirit=new GuideSpirit(scene,(x,z)=>world.surfaceHeight(x,z),false);
 const player=new PlayerController(
   camera,
   renderer.domElement,
@@ -164,10 +167,30 @@ function saveAppearancePreference():void {
 const localAvatar=new CharacterAvatar(scene,selectedAppearance.palette);
 localAvatar.setHairStyle(selectedAppearance.hair);
 localAvatar.setPose(player.snapshot(),0.4);
+
+// First-person build tool: a forearm and the currently selected voxel attached to the camera.
+const heldBlockView=new THREE.Group();
+const heldArmMaterial=new THREE.MeshStandardMaterial({color:0x4b7891,roughness:0.86});
+const heldBlockMaterial=new THREE.MeshStandardMaterial({
+  color:BLOCK_TYPES.find(block=>block.id===DEFAULT_BLOCK)?.color??0x78b85b,
+  roughness:0.82,
+});
+const heldArm=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.42,0.18),heldArmMaterial);
+heldArm.position.set(0.16,-0.51,-0.78);
+heldArm.rotation.z=-0.22;
+const heldVoxel=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.27,0.27),heldBlockMaterial);
+heldVoxel.position.set(0.17,-0.32,-0.74);
+heldVoxel.rotation.set(0.16,0.38,0.12);
+heldBlockView.add(heldArm,heldVoxel);
+heldBlockView.visible=false;
+camera.add(heldBlockView);
+
 const audio=new GameAudio();
 let selectedBlock:BlockType=DEFAULT_BLOCK;
 let active=false;
 let lastSave=0;
+let savedWorldSnapshot:WorldSnapshot|null=null;
+let hasStartedFreshWorld=false;
 let toastTimer=0;
 let installPrompt:BeforeInstallPromptEvent|null=null;
 interface BeforeInstallPromptEvent extends Event { prompt():Promise<void> }
@@ -236,8 +259,25 @@ function updateHotbar():void {
 function selectBlock(type:BlockType):void {
   selectedBlock=type; updateHotbar();
   const block=BLOCK_TYPES.find(item=>item.id===type);
-  if(block) message(`${block.name} seçildi`);
+  if(block) {
+    heldBlockMaterial.color.setHex(block.color);
+    message(`${block.name} seçildi`);
+  }
 }
+function updateViewModeUI():void {
+  const firstPerson=player.isFirstPersonView;
+  localAvatar.group.visible=!firstPerson;
+  heldBlockView.visible=firstPerson&&!player.isFlying;
+  viewToggle.textContent=firstPerson?'1. şahıs':'3. şahıs';
+  viewToggle.setAttribute('aria-label',firstPerson?'Birinci şahıs görünüm. Üçüncü şahsa geç.':'Üçüncü şahıs görünüm. Birinci şahsa geç.');
+  viewToggle.setAttribute('aria-pressed',String(firstPerson));
+}
+function toggleViewMode():void {
+  player.setFirstPersonView(!player.isFirstPersonView);
+  updateViewModeUI();
+  message(player.isFirstPersonView?'Birinci şahıs: blokları hizalamak daha kolay.':'Üçüncü şahıs: karakterini görebilirsin.');
+}
+viewToggle.addEventListener('click',toggleViewMode);
 function createPlayerNameTag(name:string):{sprite:THREE.Sprite;dispose:()=>void} {
   const canvas=document.createElement('canvas');
   canvas.width=384;canvas.height=112;
@@ -532,9 +572,29 @@ multiplayer.onMessage=handleRoomMessage;
 function snapshot():WorldSnapshot {
   return {schemaVersion:1,name:'Benim Dünyam',seed:world.worldSeed,savedAt:new Date().toISOString(),blocks:world.serialize(),player:player.snapshot()};
 }
+function updateContinueWorldButton():void {
+  continueWorldButton.hidden=!savedWorldSnapshot;
+}
+function resetToFreshBuildWorld():void {
+  hasStartedFreshWorld=true;
+  world.generateBuildWorld(1337);
+  player.restore({
+    x:0,y:world.surfaceHeight(0,0)+PLAYER_STANDING_HEIGHT,z:0,yaw:0.4,pitch:-0.34,
+  });
+  player.setFirstPersonView(true);
+  selectedBlock=DEFAULT_BLOCK;
+  updateHotbar();
+  updateViewModeUI();
+  starShardHunt.reset();
+  savedWorldSnapshot=null;
+  updateContinueWorldButton();
+}
 async function saveCurrentWorld(quiet=false):Promise<void> {
   try {
-    await saveWorld(snapshot());
+    const current=snapshot();
+    await saveWorld(current);
+    savedWorldSnapshot=current;
+    updateContinueWorldButton();
     if(!quiet) { showSaveStatus('✓ Dünya kaydedildi'); message('Dünyan bu cihaza kaydedildi.'); }
   } catch { message('Kayıt yapılamadı. Cihazında boş alan olduğundan emin ol.'); }
 }
@@ -567,11 +627,18 @@ async function toggleFullscreen():Promise<void> {
 fullscreenButton.addEventListener('click',()=>{void toggleFullscreen();});
 document.addEventListener('fullscreenchange',updateFullscreenButton);
 function startGame():void {
+  player.setFirstPersonView(true);
+  updateViewModeUI();
   active=true; startScreen.hidden=true; gameHud.hidden=false; hotbar.hidden=false;friendsPanel.hidden=true;
   const touch=coarseInput;
-  touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=false; updateHotbar();
+  touchControls.hidden=!touch; desktopHint.hidden=touch; questHud.hidden=true; guideTalk.hidden=true; updateHotbar();
   if(!touch) renderer.domElement.focus({preventScroll:true});
-  message(touch?'Sol alttaki daireyi sürükleyerek yürü. Dünyayı sürükleyerek bak; nişangâhı bloğa getirip Kır veya Koy düğmesine dokun.':'WASD ile yürü, fareyle kamerayı karakterinin çevresinde döndür. Space ile zıpla; havadayken basılı tutarak süzül.',touch?6500:3600);
+  message(
+    touch
+      ?'Sol alttan yürü, ekranı sürükleyerek bak. Koy düğmesini basılı tutarak blokları seri yerleştir; görünüm düğmesi karakter kamerasına döner.'
+      :'WASD ile yürü, fareyle bak. Sağ tık veya E basılı tut: seri blok koy. Sol tık: kır. V: 1. / 3. şahıs görünümü.',
+    touch?6500:5200,
+  );
 }
 function returnToMenu():void {
   if(multiplayer.isHost) multiplayer.closeRoom();
@@ -596,12 +663,37 @@ function placeBlock():void {
     if(item) showSaveStatus(`${item.name} yerleştirildi`);
   }
 }
+let placeRepeatTimer=0;
+function stopRepeatingPlace():void {
+  if(placeRepeatTimer) window.clearInterval(placeRepeatTimer);
+  placeRepeatTimer=0;
+}
+function startRepeatingPlace():void {
+  stopRepeatingPlace();
+  placeBlock();
+  placeRepeatTimer=window.setInterval(placeBlock,145);
+}
+continueWorldButton.addEventListener('click',()=>{
+  const saved=savedWorldSnapshot;
+  if(!saved) return;
+  if(!world.load(saved.blocks,saved.seed)) {
+    message('Kayıtlı dünya doğrulanamadı; boş inşa alanı korundu.');
+    return;
+  }
+  hasStartedFreshWorld=false;
+  player.restore(saved.player);
+  loadSoloArt();
+  startGame();
+  if(coarseInput) void enterFullscreen();
+});
 $('#start-creative').addEventListener('click',()=>{
+  resetToFreshBuildWorld();
   starShardHunt.reset();
   artStudio.loadStrokes([]);
   updateQuestProgress();
   void audio.enable();
   startGame();
+  void saveCurrentWorld(true);
   if(coarseInput) void enterFullscreen();
   if(!isMultiplayerConfigured()) {
     friendsStatus.textContent='Bu tarayıcı çevrimiçi bağlantıyı desteklemiyor. Tek kişilik oyun açık.';
@@ -635,14 +727,14 @@ inviteJoinButton.addEventListener('click',()=>{
     });
 });
 $('#start-solo').addEventListener('click',()=>{
-  starShardHunt.reset();
+  resetToFreshBuildWorld();
   localAvatar.setPaletteIndex(selectedAppearance.palette);
   localAvatar.setHairStyle(selectedAppearance.hair);
-  loadSoloShardProgress();
   loadSoloArt();
   updateQuestProgress();
   void audio.enable();
   startGame();
+  void saveCurrentWorld(true);
   if(coarseInput) void enterFullscreen();
 });
 outfitSelect.addEventListener('change',()=>{
@@ -777,8 +869,20 @@ window.addEventListener('pointerup',stopTouchMining);
 window.addEventListener('pointercancel',stopTouchMining);
 touchPlace.addEventListener('pointerdown',event=>{
   event.preventDefault();
-  placeBlock();
+  try { touchPlace.setPointerCapture(event.pointerId); } catch {
+    // Global pointer listeners release the repeat action if capture is unavailable.
+  }
+  startRepeatingPlace();
 });
+touchPlace.addEventListener('pointerup',stopRepeatingPlace);
+touchPlace.addEventListener('pointercancel',stopRepeatingPlace);
+touchPlace.addEventListener('lostpointercapture',stopRepeatingPlace);
+touchPlace.addEventListener('click',event=>{
+  if(event.detail===0) placeBlock();
+});
+window.addEventListener('pointerup',stopRepeatingPlace);
+window.addEventListener('pointercancel',stopRepeatingPlace);
+window.addEventListener('blur',stopRepeatingPlace);
 const touchJump=touchJumpButton;
 let glidePointer:number|null=null;
 touchJump.addEventListener('pointerdown',event=>{
@@ -904,16 +1008,26 @@ renderer.domElement.addEventListener('mousedown',event=>{
   }
   if(event.button===2) {
     event.preventDefault();
-    placeBlock();
+    startRepeatingPlace();
   }
+});
+window.addEventListener('mouseup',event=>{
+  if(event.button===2) stopRepeatingPlace();
 });
 window.addEventListener('keydown',event=>{
   if(!artPanel.hidden) return;
   const keyLabels=['1','2','3','4','5','6','7','8','9','0','-','='];
   const blockIndex=keyLabels.indexOf(event.key);
   if(blockIndex>=0&&blockIndex<BLOCK_TYPES.length)selectBlock(BLOCK_TYPES[blockIndex]!.id);
-  if(event.key.toLowerCase()==='e')placeBlock();
+  if(event.key.toLowerCase()==='e') {
+    event.preventDefault();
+    if(!event.repeat) startRepeatingPlace();
+  }
+  if(event.key.toLowerCase()==='v'&&!event.repeat) toggleViewMode();
   if(event.key.toLowerCase()==='q')breakBlock();
+});
+window.addEventListener('keyup',event=>{
+  if(event.key.toLowerCase()==='e') stopRepeatingPlace();
 });
 const resize=()=>{
   const width=Math.max(1,stage.clientWidth||window.innerWidth);
@@ -998,6 +1112,7 @@ renderer.setAnimationLoop(now=>{
       touchDescend.hidden=!flying;
       touchBreak.hidden=flying;
       touchPlace.hidden=flying;
+      updateViewModeUI();
       const jumpLabel=touchJumpButton.querySelector('small');
       if(jumpLabel) jumpLabel.textContent=flying?'Yüksel':'Zıpla / Süzül';
       lastFlightUiState=flying;
@@ -1011,8 +1126,8 @@ renderer.setAnimationLoop(now=>{
     }
     const bump=player.consumeBumpEvent();
     if(bump) world.reactToTreeImpact(bump.x,bump.z,bump.directionX,bump.directionZ,now);
-    // Picking across the instanced world is CPU work; 10 Hz is enough for this visual preview.
-    if(now-lastInteractionPreviewAt>=100) {
+    // Keep the placement ghost responsive while aiming at voxel faces.
+    if(now-lastInteractionPreviewAt>=50) {
       world.updateInteractionPreview(camera,selectedBlock,player.snapshot());
       lastInteractionPreviewAt=now;
     }
@@ -1090,5 +1205,8 @@ if('serviceWorker' in navigator&&import.meta.env.PROD) {
   window.addEventListener('load',()=>{void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(()=>message('Çevrimdışı kullanım etkinleştirilemedi.'));});
 }
 void loadWorld().then(saved=>{
-  if(!saved)return;world.load(saved.blocks,saved.seed);player.restore(saved.player);message('Son dünyan bulundu. Devam edebilirsin.');
-}).catch(()=>message('Kayıtlı dünya okunamadı; yeni bir dünya hazır.'));
+  if(!saved||hasStartedFreshWorld)return;
+  savedWorldSnapshot=saved;
+  updateContinueWorldButton();
+  message('Önceki dünyan duruyor. Menüden “Son dünyama devam et” seçebilirsin.');
+}).catch(()=>message('Kayıtlı dünya okunamadı; boş inşa alanı hazır.'));

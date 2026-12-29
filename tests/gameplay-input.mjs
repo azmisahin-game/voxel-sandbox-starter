@@ -55,6 +55,19 @@ try {
     if (!initial) throw new Error('Initial player snapshot was not saved');
     const moved = initial;
     console.log('PASS desktop game save snapshot');
+    await page.locator('#game-canvas').focus();
+    const buildStartCount=initialWorld.blocks.length;
+    await page.keyboard.down('e');
+    await page.waitForTimeout(560);
+    await page.keyboard.up('e');
+    const builtWorld=await exportWorld(page);
+    const placedAboveGround=builtWorld.blocks.filter(block=>block.y>0);
+    if(builtWorld.blocks.length<buildStartCount+2||placedAboveGround.length<2) {
+      throw new Error('Holding E did not place blocks repeatedly: '
+        +JSON.stringify({before:buildStartCount,after:builtWorld.blocks.length,placedAboveGround:placedAboveGround.length}));
+    }
+    console.log('PASS desktop hold-to-place builds multiple blocks');
+    await page.locator('#game-canvas').focus();
     await page.keyboard.press('Space');
     await page.waitForTimeout(180);
     const jumped = await save(page);
@@ -118,33 +131,35 @@ try {
     const surfaceAt = (x, z) => Math.max(...worldSnapshot.blocks
       .filter(block => block.x === x && block.z === z && ['grass', 'sand', 'snow'].includes(block.type))
       .map(block => block.y));
-    const hasPlayerOverlap = state => {
+    const hasPlayerOverlap = (state, blocks = worldSnapshot.blocks) => {
       const feet = state.y - 1.65;
-      return worldSnapshot.blocks.some(block =>
+      return blocks.some(block =>
         block.type !== 'leaves' &&
         Math.abs(state.x - block.x) < 0.88 &&
         Math.abs(state.z - block.z) < 0.88 &&
         block.y + 0.5 > feet &&
         block.y - 0.5 < feet + 2.3);
     };
-    const embeddedSnapshot = structuredClone(worldSnapshot);
+    const treeWorldSnapshot=structuredClone(worldSnapshot);
+    for(let y=1;y<=4;y++) treeWorldSnapshot.blocks.push({x:-7,y,z:3,type:'wood'});
+    const embeddedSnapshot = structuredClone(treeWorldSnapshot);
     embeddedSnapshot.player = { x: -7, y: surfaceAt(-7, 3) + 2.15, z: 3, yaw: 0.4, pitch: -0.18 };
     await page.locator('#import-file').setInputFiles({
       name: 'inside-tree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(embeddedSnapshot)),
     });
     await page.waitForTimeout(250);
     const recovered = await exportWorld(page);
-    if (Math.hypot(recovered.player.x + 7, recovered.player.z - 3) < 0.5 || hasPlayerOverlap(recovered.player)) {
+    if (Math.hypot(recovered.player.x + 7, recovered.player.z - 3) < 0.5 || hasPlayerOverlap(recovered.player,treeWorldSnapshot.blocks)) {
       throw new Error('Loading a player inside the tree did not relocate them to a clear position');
     }
     console.log('PASS embedded saved player is moved to clear ground');
 
-    const approachSnapshot = structuredClone(worldSnapshot);
+    const approachSnapshot = structuredClone(treeWorldSnapshot);
     let startX = -10;
     while (startX > -16 && hasPlayerOverlap({
       x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3,
-    })) startX -= 1;
-    if (hasPlayerOverlap({ x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3 })) {
+    },treeWorldSnapshot.blocks)) startX -= 1;
+    if (hasPlayerOverlap({ x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3 },treeWorldSnapshot.blocks)) {
       throw new Error('Could not find a clear starting position beside the tree');
     }
     approachSnapshot.player = { x: startX, y: surfaceAt(startX, 3) + 2.15, z: 3, yaw: -Math.PI / 2, pitch: 0 };
@@ -159,7 +174,7 @@ try {
     await page.waitForTimeout(950);
     await page.keyboard.up('w');
     const treeApproach = await exportWorld(page);
-    if (hasPlayerOverlap(treeApproach.player) || treeApproach.player.x <= startX + 0.05 || treeApproach.player.x >= -8) {
+    if (hasPlayerOverlap(treeApproach.player,treeWorldSnapshot.blocks) || treeApproach.player.x <= startX + 0.05 || treeApproach.player.x >= -8) {
       throw new Error('Jumping towards the tree allowed the player to enter solid blocks: ' + JSON.stringify(treeApproach.player));
     }
     console.log('PASS desktop jump and movement stay outside solid tree blocks');

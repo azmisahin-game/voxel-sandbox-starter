@@ -20,9 +20,9 @@
       <div class="brand-mark" aria-hidden="true">✦</div>
       <p class="eyebrow">KENDİ KÜÇÜK DÜNYAN</p>
       <h1 id="game-title">Little <span>Realms</span></h1>
-      <p class="intro">Karakterinle gökyüzünde süzül, kendi köşeni tasarla ve arkadaşlarınla keşfe çık.</p>
+      <p class="intro">Dümdüz ve boş bir alanda başla. Blokları eline al, hızlıca üst üste koy ve kendi dünyanı kur.</p>
       <div id="invite-welcome" class="invite-welcome" hidden><strong>✦ Sana bir oyun daveti geldi</strong><span>Bu bağlantı arkadaşının özel dünyasına götürür. Katılmak için mavi düğmeye dokun.</span></div>
-      <div class="feature-row"><span>✦ Keşfet</span><span>🎨 Tasarla</span><span>🤝 Birlikte oyna</span></div>
+      <div class="feature-row"><span>Boş başla</span><span>Bloklarla kur</span><span>Hızlı yerleştir</span></div>
       <div class="appearance-picker">
         <label for="appearance-outfit">Kıyafet tonu
           <select id="appearance-outfit">
@@ -45,9 +45,10 @@
         </label>
       </div>
       <button id="join-invite" class="secondary-button" type="button" hidden>Davet bağlantısıyla katıl</button>
-      <button id="start-creative" class="primary-button" type="button">Arkadaşlarınla özel oda aç</button>
-      <button id="start-solo" class="secondary-button" type="button">Tek başıma oyna</button>
-      <p id="start-note" class="small-note">Dört kişiye kadar özel oda kur. Arkadaşların yalnızca davet bağlantısıyla katılır. Sohbet ve sesli iletişim yok; bağlantıyı yalnızca tanıdığın kişilerle paylaş.</p>
+      <button id="start-solo" class="primary-button" type="button">Boş inşa alanında başla</button>
+      <button id="continue-world" class="secondary-button" type="button" hidden>Son dünyama devam et</button>
+      <button id="start-creative" class="secondary-button" type="button">Arkadaşlarımla özel oda aç</button>
+      <p id="start-note" class="small-note">Yeni dünya dümdüz bir inşa alanıdır; ağaç, harabe ve rastgele yapılarla başlamazsın. Eski kaydın varsa onu ayrıca açabilirsin.</p>
       <div class="start-footer">
         <button id="how-to-play" class="text-button" type="button">Nasıl oynanır?</button>
         <button id="install-app" class="text-button" type="button" hidden>Ana ekrana ekle</button>
@@ -100,10 +101,10 @@
       <button class="panel-close" data-close="help-panel" aria-label="Kapat" type="button">×</button>
       <h2 id="help-title">Nasıl oynanır?</h2>
       <div class="help-grid">
-        <p><b>Bilgisayar</b><br>WASD: hareket · Fare: kamera · Space: zıpla / süzülürken yüksel · R: uçuşu aç/kapat · C: uçarken alçal</p>
-        <p><b>Android / iPad</b><br>Sol alttaki daire: hareket · Dünyayı sürükle: kamera · Uçuş: uçuşu aç/kapat · Zıpla düğmesini basılı tut: yüksel / süzül · Alçal düğmesini basılı tut: alçal</p>
-        <p><b>Blok kır</b><br>Ortadaki nişangâhı bloğa getir ve Kır düğmesine basılı tut. Bilgisayarda sol tık.</p>
-        <p><b>Blok koy</b><br>Nişangâhı bir bloğun yüzüne getir ve Koy düğmesine dokun. Bilgisayarda sağ tık veya E.</p>
+        <p><b>Bilgisayar</b><br>WASD: hareket · Fare: bakış · V: birinci / üçüncü şahıs · Space: zıpla · R: uçuş · C: uçarken alçal</p>
+        <p><b>Android / iPad</b><br>Sol alttaki daire: hareket · Ekranı sürükle: bakış · Sağ üstteki görünüm düğmesi: kamera</p>
+        <p><b>Blok kır</b><br>Nişangâhı bloğa getir. Bilgisayarda sol tık; dokunmatikte Blok Kır düğmesini basılı tut.</p>
+        <p><b>Blok koy</b><br>Nişangâhı bir yüzeye getir. Sağ tık veya E tuşunu; dokunmatikte Koy düğmesini basılı tutarak seri yerleştir.</p>
         <p><b>Blok seç</b><br>1–9, 0, -, = tuşları veya alttaki çubuk</p>
         <p><b>Kaydet</b><br>Üst menüdeki Kaydet düğmesi</p>
       </div>
@@ -142,6 +143,7 @@
     <div id="toast" role="status" aria-live="polite"></div>
     <div id="hotbar" class="hotbar" hidden aria-label="Blok seçimi"></div>
     <div id="touch-controls" hidden>
+      <button id="toggle-view" class="view-toggle" type="button" aria-pressed="true">1. şahıs</button>
       <div id="joystick" class="joystick" aria-label="Yürümek için sürükle">
         <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div><span>YÜRÜ</span>
       </div>
@@ -153,7 +155,7 @@
         <button id="touch-place" class="touch-action place-action" type="button" aria-label="Seçili bloğu nişangâhın gösterdiği yere koy">▣<small>Blok Koy</small></button>
       </div>
     </div>
-    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare kamera · Space zıpla / yüksel · R uçuş · C alçal · Sol tık kır · Sağ tık koy · 1–0, -, = blok seç</div>
+    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare bakış · V görünüm · Space zıpla · Sol tık kır · Sağ tık / E basılı tut: seri koy · 1–0 blok seç</div>
     <div id="save-indicator" class="save-indicator" aria-live="polite"></div>
   </main>
   <script type="module" src="/src/main.ts"></script>
