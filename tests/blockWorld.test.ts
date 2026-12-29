@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BlockWorld } from '../src/game/BlockWorld';
+import { collisionChunkCoordinate } from '../src/game/collisionChunks';
 
 function createTargetWorld():{world:BlockWorld;camera:THREE.PerspectiveCamera;scene:THREE.Scene} {
   const scene=new THREE.Scene();
@@ -38,14 +39,18 @@ describe('voxel block interactions',()=>{
         {x:8,y:1,z:8,type:'crystal'},
       ],1337);
 
-      const chunk = world.collisionChunkRecords(2,2);
+      const centerChunkX = collisionChunkCoordinate(0);
+      const centerChunkZ = collisionChunkCoordinate(0);
+      const outsideChunkX = collisionChunkCoordinate(8);
+      const outsideChunkZ = collisionChunkCoordinate(8);
+      const chunk = world.collisionChunkRecords(centerChunkX,centerChunkZ);
       expect(chunk.map(block=>`${block.x},${block.y},${block.z}`).sort()).toEqual([
         '0,0,0',
         '0,12,0',
         '7,-4,7',
       ]);
       expect(world.collisionColumnRecords(0,0).map(block=>block.y)).toEqual([0,12]);
-      expect(world.collisionChunkRecords(3,3)).toEqual([
+      expect(world.collisionChunkRecords(outsideChunkX,outsideChunkZ)).toEqual([
         {x:8,y:1,z:8,type:'crystal'},
       ]);
 
@@ -53,7 +58,7 @@ describe('voxel block interactions',()=>{
       world.applyRemoteBlockEdit('place',{x:0,y:6,z:0,type:'glowstone'});
 
       expect(world.collisionColumnRecords(0,0).map(block=>block.y)).toEqual([6,12]);
-      expect(world.collisionChunkRecords(2,2).map(block=>block.y).sort((a,b)=>a-b)).toEqual([-4,6,12]);
+      expect(world.collisionChunkRecords(centerChunkX,centerChunkZ).map(block=>block.y).sort((a,b)=>a-b)).toEqual([-4,6,12]);
     } finally {
       world.dispose();
     }
