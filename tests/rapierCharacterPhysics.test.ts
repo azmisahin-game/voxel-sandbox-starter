@@ -196,6 +196,67 @@ describe('Rapier character physics', () => {
     expect(player.flightEnergyPercent).toBeLessThan(100);
   });
 
+  it('keeps horizontal player and camera motion settled against a tall wall during powered flight', async () => {
+    const fakeWindow = new EventTarget();
+    const fakeDocument = Object.assign(new EventTarget(), { pointerLockElement: null, hidden: false });
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', fakeDocument);
+
+    const platform: BlockRecord[] = [];
+    for (let x = -3; x <= 3; x += 1) {
+      for (let z = -3; z <= 3; z += 1) platform.push({ x, y: 0, z, type: 'grass' });
+    }
+    // Tall enough that the flight ascent cannot fly over it during this contact test.
+    for (let x = -3; x <= 3; x += 1) {
+      for (let y = 1; y <= 30; y += 1) platform.push({ x, y, z: -1, type: 'stone' });
+    }
+    physics = await RapierCharacterPhysics.create(platform, () => 0);
+    const camera = new THREE.PerspectiveCamera();
+    const player = new PlayerController(
+      camera,
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+      () => false,
+      physics,
+    );
+    player.restore({ x: 0, y: 2.15, z: 1, yaw: 0, pitch: 0 });
+    expect(player.toggleFlight()).toBe(true);
+    player.setGlideHeld(true);
+    player.setJoystick(0, 1);
+
+    for (let frame = 0; frame < 60; frame += 1) player.update(1 / 60);
+    const settledPosition = player.snapshot();
+    const settledCamera = camera.position.clone();
+
+    let largestPlayerHorizontalStep = 0;
+    let largestCameraHorizontalStep = 0;
+    for (let frame = 0; frame < 60; frame += 1) {
+      const before = player.snapshot();
+      const cameraBefore = camera.position.clone();
+      player.update(1 / 60);
+      const after = player.snapshot();
+      largestPlayerHorizontalStep = Math.max(largestPlayerHorizontalStep, Math.hypot(
+        after.x - before.x,
+        after.z - before.z,
+      ));
+      largestCameraHorizontalStep = Math.max(largestCameraHorizontalStep, Math.hypot(
+        camera.position.x - cameraBefore.x,
+        camera.position.z - cameraBefore.z,
+      ));
+    }
+    const finalPosition = player.snapshot();
+
+    expect(player.isFlying).toBe(true);
+    expect(settledPosition.z).toBeLessThan(-0.45);
+    expect(Math.abs(finalPosition.z - settledPosition.z)).toBeLessThan(0.002);
+    expect(Math.abs(finalPosition.x - settledPosition.x)).toBeLessThan(0.002);
+    expect(largestPlayerHorizontalStep).toBeLessThan(0.002);
+    expect(largestCameraHorizontalStep).toBeLessThan(0.002);
+    expect(player.isMoving).toBe(false);
+    expect(camera.position.x).toBeCloseTo(settledCamera.x, 3);
+    expect(camera.position.z).toBeCloseTo(settledCamera.z, 3);
+  });
+
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];

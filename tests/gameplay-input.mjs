@@ -50,12 +50,16 @@ try {
       name: 'flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),
     });
     await page.waitForTimeout(250);
+    const flightStart = await save(page);
     await page.keyboard.press('r');
+    await page.locator('#flight-hud').waitFor({ state: 'visible', timeout: 2000 });
     await page.keyboard.down('Space');
     await page.waitForTimeout(650);
     await page.keyboard.up('Space');
     const poweredAirborne = await save(page);
-    if (poweredAirborne.y < initial.y + 1) throw new Error('R + Space did not produce powered flight: ' + JSON.stringify(poweredAirborne));
+    if (poweredAirborne.y < flightStart.y + 1) {
+      throw new Error('R + Space did not gain enough flight altitude: ' + JSON.stringify({ flightStart, poweredAirborne }));
+    }
     await page.keyboard.down('c');
     await page.waitForTimeout(1300);
     await page.keyboard.up('c');

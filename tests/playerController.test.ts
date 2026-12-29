@@ -299,4 +299,24 @@ describe('touch input regression coverage', () => {
     expect(player.flightEnergyPercent).toBeGreaterThan(80);
   });
 
+  it('toggles powered flight from the R keyboard shortcut', () => {
+    const { browserWindow } = installBrowserMocks();
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+    );
+
+    browserWindow.dispatchEvent(pointer('keydown', {
+      key: 'r', repeat: false, preventDefault: vi.fn(),
+    }));
+    expect(player.isFlying).toBe(true);
+
+    browserWindow.dispatchEvent(pointer('keyup', { key: 'r' }));
+    browserWindow.dispatchEvent(pointer('keydown', {
+      key: 'r', repeat: false, preventDefault: vi.fn(),
+    }));
+    expect(player.isFlying).toBe(false);
+  });
+
 });
