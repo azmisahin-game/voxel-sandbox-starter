@@ -88,7 +88,9 @@ export class RapierCharacterPhysics {
       for (let index = 0; index < collisionCount; index += 1) {
         // Use each real contact normal: at a corner, both wall constraints must
         // survive instead of being averaged into one unstable diagonal normal.
-        const normal = this.characterController.computedCollision(index).normal2;
+        const collision = this.characterController.computedCollision(index);
+        if (!collision) continue;
+        const normal = collision.normal2;
         if (Math.abs(normal.y) > 0.55) continue;
         const length = Math.hypot(normal.x, normal.z);
         if (length < 0.25) continue;
