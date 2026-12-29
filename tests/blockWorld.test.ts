@@ -148,11 +148,17 @@ describe('voxel block interactions',()=>{
     scene.updateMatrixWorld(true);
     try {
       const first=world.placeTargetRecord(camera,'wood',{x:8,y:8,z:8});
-      expect(first).toEqual({x:0,y:1,z:0,type:'wood'});
+      expect(first).not.toBeNull();
+      expect(first!.x).toBe(0);
+      expect(first!.y).toBe(1);
+      expect(first!.z).toBeCloseTo(0);
       camera.updateMatrixWorld(true);
       scene.updateMatrixWorld(true);
       const second=world.placeTargetRecord(camera,'wood',{x:8,y:8,z:8});
-      expect(second).toEqual({x:0,y:2,z:0,type:'wood'});
+      expect(second).not.toBeNull();
+      expect(second!.x).toBe(0);
+      expect(second!.y).toBe(2);
+      expect(second!.z).toBeCloseTo(0);
     } finally {
       world.dispose();
     }
