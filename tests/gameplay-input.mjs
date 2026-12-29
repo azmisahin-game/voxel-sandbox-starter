@@ -35,7 +35,8 @@ try {
     await page.locator('#start-solo').click();
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(300);
-    const initial = await save(page);
+    const initialWorld = await exportWorld(page);
+    const initial = initialWorld.player;
     if (!initial) throw new Error('Initial player snapshot was not saved');
     const moved = initial;
     console.log('PASS desktop game save snapshot');
@@ -44,6 +45,24 @@ try {
     const jumped = await save(page);
     if (jumped.y < moved.y + 0.15) throw new Error('Space did not make the player jump');
     console.log('PASS desktop jump');
+
+    await page.locator('#import-file').setInputFiles({
+      name: 'flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),
+    });
+    await page.waitForTimeout(250);
+    await page.keyboard.press('r');
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(650);
+    await page.keyboard.up('Space');
+    const poweredAirborne = await save(page);
+    if (poweredAirborne.y < initial.y + 1) throw new Error('R + Space did not produce powered flight: ' + JSON.stringify(poweredAirborne));
+    await page.keyboard.down('c');
+    await page.waitForTimeout(1300);
+    await page.keyboard.up('c');
+    await page.waitForTimeout(120);
+    const flightLanded = await save(page);
+    if (Math.abs(flightLanded.y - initial.y) > 0.24) throw new Error('Desktop flight did not land back on the platform: ' + JSON.stringify(flightLanded));
+    console.log('PASS desktop powered flight, lift and controlled landing');
 
     const worldSnapshot = await exportWorld(page);
     const surfaceAt = (x, z) => Math.max(...worldSnapshot.blocks
@@ -109,7 +128,8 @@ try {
     await page.locator('#game-hud').waitFor({ state: 'visible' });
     await page.waitForTimeout(300);
     await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
-    const initial = await save(page);
+    const initialWorld = await exportWorld(page);
+    const initial = initialWorld.player;
     const joystick = await page.locator('#joystick').boundingBox();
     if (!joystick) throw new Error('Touch joystick is not visible');
     const x = joystick.x + joystick.width / 2;
@@ -148,6 +168,28 @@ try {
     await page.locator('#touch-jump').dispatchEvent('pointerup', { pointerId: 74, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0 });
     if (gliding.y < initial.y + 0.25) throw new Error('Holding the touch jump control did not sustain the player in the air');
     console.log('PASS Android touch long-press glide');
+
+    await page.locator('#import-file').setInputFiles({
+      name: 'mobile-flight-start.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(initialWorld)),
+    });
+    await page.waitForTimeout(250);
+    await page.locator('#touch-flight').click();
+    await page.locator('#touch-descend').waitFor({ state: 'visible' });
+    if (await page.locator('#touch-flight').getAttribute('aria-pressed') !== 'true') {
+      throw new Error('Mobile flight toggle did not enter the flying state');
+    }
+    await page.locator('#touch-jump').dispatchEvent('pointerdown', { pointerId: 75, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1 });
+    await page.waitForTimeout(650);
+    await page.locator('#touch-jump').dispatchEvent('pointerup', { pointerId: 75, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0 });
+    const mobileAirborne = await save(page);
+    if (mobileAirborne.y < initial.y + 1) throw new Error('Mobile flight lift button did not gain altitude');
+    await page.locator('#touch-descend').dispatchEvent('pointerdown', { pointerId: 76, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1 });
+    await page.waitForTimeout(1300);
+    await page.locator('#touch-descend').dispatchEvent('pointerup', { pointerId: 76, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0 });
+    await page.waitForTimeout(120);
+    const mobileLanded = await save(page);
+    if (Math.abs(mobileLanded.y - initial.y) > 0.24) throw new Error('Mobile flight did not return to the platform');
+    console.log('PASS Android powered flight, lift and controlled landing');
     if (errors.length) throw new Error('Mobile browser errors: ' + errors.join(' | '));
     await context.close();
   } finally { await mobile.close(); }
