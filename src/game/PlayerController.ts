@@ -22,6 +22,7 @@ export class PlayerController {
   private wasHorizontallyBlocked = false;
   private readonly horizontalContactNormal = new THREE.Vector2();
   private readonly horizontalContactNormals: THREE.Vector2[] = [];
+  private readonly contactProjectionScratch = new THREE.Vector2();
   private hasHorizontalContact = false;
   private moveX = 0;
   private moveY = 0;
@@ -249,6 +250,42 @@ export class PlayerController {
     this.syncCamera(this.renderPosition);
   }
 
+  /** Projects a requested horizontal velocity onto the cone allowed by all
+   * active contact planes. This avoids alternating wall normals at voxel corners. */
+  private constrainVelocityToContactNormals(velocity: THREE.Vector2): void {
+    if (this.horizontalContactNormals.length === 0) return;
+    const originalX = velocity.x;
+    const originalZ = velocity.y;
+    const isFeasible = (x: number, z: number): boolean => {
+      for (const normal of this.horizontalContactNormals) {
+        if (x * normal.x + z * normal.y > 1e-5) return false;
+      }
+      return true;
+    };
+    if (isFeasible(originalX, originalZ)) return;
+
+    // Zero is always feasible; test the orthogonal projection onto each contact
+    // boundary and keep the closest candidate that also satisfies every other
+    // boundary. In 2D this is the exact projection onto the feasible cone.
+    let bestX = 0;
+    let bestZ = 0;
+    let bestDistanceSquared = originalX * originalX + originalZ * originalZ;
+    for (const normal of this.horizontalContactNormals) {
+      const intoSurface = originalX * normal.x + originalZ * normal.y;
+      if (intoSurface <= 0) continue;
+      const candidateX = originalX - normal.x * intoSurface;
+      const candidateZ = originalZ - normal.y * intoSurface;
+      if (!isFeasible(candidateX, candidateZ)) continue;
+      const distanceSquared = (candidateX - originalX) ** 2 + (candidateZ - originalZ) ** 2;
+      if (distanceSquared < bestDistanceSquared) {
+        bestX = candidateX;
+        bestZ = candidateZ;
+        bestDistanceSquared = distanceSquared;
+      }
+    }
+    velocity.set(bestX, bestZ);
+  }
+
   private simulateFixedStep(dt: number): void {
     const forward = THREE.MathUtils.clamp(
       Number(this.keys.has('w') || this.keys.has('arrowup'))
@@ -305,17 +342,10 @@ export class PlayerController {
             const requestedIntoContact = targetVelocityX * normal.x + targetVelocityZ * normal.y;
             if (requestedIntoContact < -0.15) this.horizontalContactNormals.splice(index, 1);
           }
-          // Project repeatedly because two non-orthogonal corner normals can
-          // reintroduce an inward component when only one constraint is applied.
-          for (let pass = 0; pass < 4; pass += 1) {
-            for (const normal of this.horizontalContactNormals) {
-              const intoSurface = targetVelocityX * normal.x + targetVelocityZ * normal.y;
-              if (intoSurface > 0) {
-                targetVelocityX -= normal.x * intoSurface;
-                targetVelocityZ -= normal.y * intoSurface;
-              }
-            }
-          }
+          this.contactProjectionScratch.set(targetVelocityX, targetVelocityZ);
+          this.constrainVelocityToContactNormals(this.contactProjectionScratch);
+          targetVelocityX = this.contactProjectionScratch.x;
+          targetVelocityZ = this.contactProjectionScratch.y;
         }
         this.hasHorizontalContact = this.horizontalContactNormals.length > 0;
         this.horizontalContactNormal.copy(this.horizontalContactNormals[0] ?? new THREE.Vector2());
@@ -409,12 +439,7 @@ export class PlayerController {
         }
         this.hasHorizontalContact = this.horizontalContactNormals.length > 0;
         this.horizontalContactNormal.copy(this.horizontalContactNormals[0] ?? new THREE.Vector2());
-        for (let pass = 0; pass < 4; pass += 1) {
-          for (const normal of this.horizontalContactNormals) {
-            const intoSurface = this.horizontalVelocity.dot(normal);
-            if (intoSurface > 0) this.horizontalVelocity.addScaledVector(normal, -intoSurface);
-          }
-        }
+        this.constrainVelocityToContactNormals(this.horizontalVelocity);
       }
       this.position.set(result.position.x, result.position.y, result.position.z);
       this.grounded = result.grounded;

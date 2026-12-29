@@ -116,7 +116,11 @@ describe('Rapier character physics', () => {
     expect(settled.z).toBeGreaterThan(-0.25);
     expect(settled.z).toBeLessThan(0.25);
     expect(contacts.length).toBeGreaterThanOrEqual(2);
-    expect(Math.hypot(final.x - settled.x, final.y - settled.y, final.z - settled.z)).toBeLessThan(0.004);
+    const drift = Math.hypot(final.x - settled.x, final.y - settled.y, final.z - settled.z);
+    console.log('DIAGONAL CORNER DIAGNOSTIC', JSON.stringify({
+      settled, final, drift, contacts, largestPlayerStep, largestCameraStep,
+    }));
+    expect(drift).toBeLessThan(0.004);
     expect(largestPlayerStep).toBeLessThan(0.002);
     expect(largestCameraStep).toBeLessThan(0.003);
     expect(player.isMoving).toBe(false);
