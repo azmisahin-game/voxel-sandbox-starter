@@ -44,6 +44,30 @@ describe('Rapier character physics', () => {
     expect(result.position.y).toBeCloseTo(2.15, 1);
   });
 
+  it('reports a diagonal wall contact even when most of the movement slides along the wall', async () => {
+    const platform = [
+      ...makeFloor(),
+      { x: -1, y: 1, z: -1, type: 'stone' as const },
+      { x: -1, y: 2, z: -1, type: 'stone' as const },
+      { x: 0, y: 1, z: -1, type: 'stone' as const },
+      { x: 0, y: 2, z: -1, type: 'stone' as const },
+      { x: 1, y: 1, z: -1, type: 'stone' as const },
+      { x: 1, y: 2, z: -1, type: 'stone' as const },
+    ];
+    physics = await RapierCharacterPhysics.create(platform, () => 0);
+
+    const start = { x: 0, y: 2.15, z: 0.05 };
+    const result = physics.move(start, { x: 0.3, y: -0.03, z: -0.3 }, true);
+    const movedX = result.position.x - start.x;
+    const movedZ = result.position.z - start.z;
+
+    expect(movedX).toBeGreaterThan(0.2);
+    expect(Math.abs(movedZ)).toBeLessThan(0.2);
+    expect(result.horizontalBlocked).toBe(true);
+    expect(result.horizontalBlockNormal).not.toBeNull();
+    expect(result.horizontalBlockNormal!.z).toBeLessThan(-0.85);
+  });
+
   it('lets the player pass through leaves but keeps wooden trunks solid', async () => {
     const leaves = [
       ...makeFloor(),

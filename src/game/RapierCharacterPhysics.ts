@@ -113,9 +113,12 @@ export class RapierCharacterPhysics {
     const rejectedZ = horizontalDelta.z - horizontal.movement.z;
     const rejectedHorizontal = Math.hypot(rejectedX, rejectedZ);
     const movedHorizontal = Math.hypot(horizontal.movement.x, horizontal.movement.z);
+    // A diagonal impact can still move tangentially along a wall. Treat that
+    // partial rejection as contact too, otherwise the controller re-pushes into
+    // the same surface every frame instead of retaining its contact plane.
     const horizontalBlocked = wantedHorizontal > 0.001
       && rejectedHorizontal > 0.003
-      && movedHorizontal < wantedHorizontal * 0.65;
+      && movedHorizontal < wantedHorizontal * 0.92;
     const horizontalBlockNormal = horizontalBlocked
       ? { x: rejectedX / rejectedHorizontal, z: rejectedZ / rejectedHorizontal }
       : null;
