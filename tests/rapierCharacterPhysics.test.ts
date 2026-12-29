@@ -156,6 +156,46 @@ describe('Rapier character physics', () => {
     expect(player.snapshot().z).toBeGreaterThan(slidPosition.z + 0.1);
   });
 
+  it('supports powered takeoff, horizontal flight and a controlled landing on a real Rapier platform', async () => {
+    const fakeWindow = new EventTarget();
+    const fakeDocument = Object.assign(new EventTarget(), { pointerLockElement: null, hidden: false });
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', fakeDocument);
+
+    physics = await RapierCharacterPhysics.create(makeFloor(), () => 0);
+    const player = new PlayerController(
+      new THREE.PerspectiveCamera(),
+      new EventTarget() as unknown as HTMLCanvasElement,
+      () => 0,
+      () => false,
+      physics,
+    );
+    player.restore({ x: 0, y: 2.15, z: 0, yaw: 0, pitch: 0 });
+
+    expect(player.toggleFlight()).toBe(true);
+    player.setGlideHeld(true);
+    player.setJoystick(0, 0.35);
+    for (let frame = 0; frame < 60; frame += 1) player.update(1 / 60);
+
+    const airborne = player.snapshot();
+    expect(airborne.y).toBeGreaterThan(4);
+    expect(airborne.z).toBeLessThan(-0.45);
+    expect(player.isFlying).toBe(true);
+
+    player.setGlideHeld(false);
+    player.setJoystick(0, 0);
+    player.setDescendHeld(true);
+    for (let frame = 0; frame < 240 && player.isFlying; frame += 1) {
+      player.update(1 / 60);
+    }
+    player.setDescendHeld(false);
+
+    expect(player.isFlying).toBe(false);
+    expect(player.snapshot().y).toBeGreaterThan(2.0);
+    expect(player.snapshot().y).toBeLessThan(2.3);
+    expect(player.flightEnergyPercent).toBeLessThan(100);
+  });
+
   it('updates a changed block chunk without rebuilding untouched chunks', async () => {
     const floor = makeFloor();
     const blocks = [...floor, { x: 1, y: 1, z: 0, type: 'stone' as const }, { x: 1, y: 2, z: 0, type: 'stone' as const }];
