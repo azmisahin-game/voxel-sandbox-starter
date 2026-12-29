@@ -174,7 +174,7 @@ describe('Rapier character physics', () => {
 
     expect(player.toggleFlight()).toBe(true);
     player.setGlideHeld(true);
-    player.setJoystick(0, 0.35);
+    player.setJoystick(0, 0.15);
     for (let frame = 0; frame < 60; frame += 1) player.update(1 / 60);
 
     const airborne = player.snapshot();
