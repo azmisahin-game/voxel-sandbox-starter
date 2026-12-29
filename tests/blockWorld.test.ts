@@ -35,7 +35,7 @@ describe('voxel block interactions',()=>{
       world.load([
         {x:0,y:0,z:0,type:'stone'},
         {x:0,y:12,z:0,type:'wood'},
-        {x:7,y:-4,z:7,type:'sand'},
+        {x:4,y:-4,z:4,type:'sand'},
         {x:8,y:1,z:8,type:'crystal'},
       ],1337);
 
@@ -47,7 +47,7 @@ describe('voxel block interactions',()=>{
       expect(chunk.map(block=>`${block.x},${block.y},${block.z}`).sort()).toEqual([
         '0,0,0',
         '0,12,0',
-        '7,-4,7',
+        '4,-4,4',
       ]);
       expect(world.collisionColumnRecords(0,0).map(block=>block.y)).toEqual([0,12]);
       expect(world.collisionChunkRecords(outsideChunkX,outsideChunkZ)).toEqual([
