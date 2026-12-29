@@ -100,8 +100,8 @@
       <button class="panel-close" data-close="help-panel" aria-label="Kapat" type="button">×</button>
       <h2 id="help-title">Nasıl oynanır?</h2>
       <div class="help-grid">
-        <p><b>Bilgisayar</b><br>WASD: yürü · Fare: karakterin çevresinde bak · Space: zıpla; havada basılı tut: pelerini açıp süzül</p>
-        <p><b>Android / iPad</b><br>Sol alttaki daireyi sürükle: yürü · Dünyanın boş bir yerine parmağını koyup sürükle: kamerayı çevir · Zıpla’ya bas; havadayken basılı tut: süzül</p>
+        <p><b>Bilgisayar</b><br>WASD: hareket · Fare: kamera · Space: zıpla / süzülürken yüksel · R: uçuşu aç/kapat · C: uçarken alçal</p>
+        <p><b>Android / iPad</b><br>Sol alttaki daire: hareket · Dünyayı sürükle: kamera · Uçuş: uçuşu aç/kapat · Zıpla düğmesini basılı tut: yüksel / süzül · Alçal düğmesini basılı tut: alçal</p>
         <p><b>Blok kır</b><br>Ortadaki nişangâhı bloğa getir ve Kır düğmesine basılı tut. Bilgisayarda sol tık.</p>
         <p><b>Blok koy</b><br>Nişangâhı bir bloğun yüzüne getir ve Koy düğmesine dokun. Bilgisayarda sağ tık veya E.</p>
         <p><b>Blok seç</b><br>1–9, 0, -, = tuşları veya alttaki çubuk</p>
@@ -127,6 +127,10 @@
       <strong>Yıldız Parçaları</strong>
       <span id="quest-progress">0/5</span>
     </div>
+    <div id="flight-hud" class="flight-hud" hidden aria-live="polite">
+      <div class="flight-hud-heading"><span>RÜZGÂR ENERJİSİ</span><strong id="flight-energy-value">100%</strong></div>
+      <div class="flight-energy-track"><i id="flight-energy-fill"></i></div>
+    </div>
     <button id="guide-talk" class="guide-talk" type="button" hidden>✦ Pırıltı ile konuş · F</button>
     <section id="guide-dialog" class="guide-dialog" hidden aria-labelledby="guide-title">
       <p class="guide-eyebrow">DÜNYANIN KÜÇÜK REHBERİ</p>
@@ -142,12 +146,14 @@
         <div class="joystick-ring"><div id="joystick-knob" class="joystick-knob"></div></div><span>YÜRÜ</span>
       </div>
       <div class="touch-actions">
-        <button id="touch-jump" class="touch-action jump-action" type="button" aria-label="Zıpla; havadayken basılı tutarak süzül">↟<small>Zıpla / Süzül</small></button>
+        <button id="touch-flight" class="touch-action flight-action" type="button" aria-label="Uçuşu aç veya kapat" aria-pressed="false">✦<small>Uçuş</small></button>
+        <button id="touch-jump" class="touch-action jump-action" type="button" aria-label="Zıpla; uçarken basılı tutarak yüksel">↟<small>Zıpla / Yüksel</small></button>
+        <button id="touch-descend" class="touch-action descend-action" type="button" aria-label="Uçarken alçal" hidden>↡<small>Alçal</small></button>
         <button id="touch-break" class="touch-action" type="button" aria-label="Nişangâhtaki bloğu kır">⛏<small>Blok Kır</small></button>
         <button id="touch-place" class="touch-action place-action" type="button" aria-label="Seçili bloğu nişangâhın gösterdiği yere koy">▣<small>Blok Koy</small></button>
       </div>
     </div>
-    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare kamera · Space zıpla; havada tut rüzgâr peleriniyle süzül · Sol tık kır · Sağ tık koy · 1–0, -, = blok seç</div>
+    <div id="desktop-hint" class="desktop-hint" hidden>WASD hareket · Fare kamera · Space zıpla / yüksel · R uçuş · C alçal · Sol tık kır · Sağ tık koy · 1–0, -, = blok seç</div>
     <div id="save-indicator" class="save-indicator" aria-live="polite"></div>
   </main>
   <script type="module" src="/src/main.ts"></script>
