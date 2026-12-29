@@ -39,6 +39,11 @@ export class PlayerController {
   private lookPointer: number | null = null;
   private lastTouchX = 0;
   private lastTouchY = 0;
+  private readonly previousPosition = new THREE.Vector3();
+  private readonly renderPosition = new THREE.Vector3();
+  private readonly fixedStepSeconds = 1 / 60;
+  private readonly maximumSubSteps = 6;
+  private simulationAccumulator = 0;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -49,6 +54,8 @@ export class PlayerController {
   ) {
     this.position.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
     this.lastSafePosition.copy(this.position);
+    this.previousPosition.copy(this.position);
+    this.renderPosition.copy(this.position);
     this.camera.rotation.order = 'YXZ';
     this.bindEvents();
     this.syncCamera();
@@ -151,6 +158,10 @@ export class PlayerController {
       this.horizontalContactNormal.set(0, 0);
       this.bumpEvent = null;
     }
+    this.simulationAccumulator = 0;
+    this.previousPosition.copy(this.position);
+    this.renderPosition.copy(this.position);
+    this.syncCamera(this.renderPosition);
   }
 
   setJoystick(x: number, y: number): void {
@@ -212,9 +223,29 @@ export class PlayerController {
 
   update(deltaSeconds: number): void {
     if (this.paused) return;
-    const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
-    if (dt <= 0) return;
+    const elapsed = Math.min(Math.max(deltaSeconds, 0), this.fixedStepSeconds * this.maximumSubSteps);
+    if (elapsed <= 0) return;
 
+    // Simulate movement at a stable rate. Rendering can run at 30, 60, 90 or 120 Hz
+    // without changing collision resolution or gravity integration.
+    this.simulationAccumulator = Math.min(
+      this.simulationAccumulator + elapsed,
+      this.fixedStepSeconds * this.maximumSubSteps,
+    );
+    let steps = 0;
+    while (this.simulationAccumulator + 1e-9 >= this.fixedStepSeconds && steps < this.maximumSubSteps) {
+      this.previousPosition.copy(this.position);
+      this.simulateFixedStep(this.fixedStepSeconds);
+      this.simulationAccumulator -= this.fixedStepSeconds;
+      steps += 1;
+    }
+
+    const alpha = THREE.MathUtils.clamp(this.simulationAccumulator / this.fixedStepSeconds, 0, 1);
+    this.renderPosition.lerpVectors(this.previousPosition, this.position, alpha);
+    this.syncCamera(this.renderPosition);
+  }
+
+  private simulateFixedStep(dt: number): void {
     const forward = THREE.MathUtils.clamp(
       Number(this.keys.has('w') || this.keys.has('arrowup'))
         - Number(this.keys.has('s') || this.keys.has('arrowdown')) + this.moveY,
@@ -400,11 +431,21 @@ export class PlayerController {
       this.stableGroundSeconds = 0;
     }
     if (this.position.y < -8) this.recoverAfterFall();
-    this.syncCamera();
   }
 
   snapshot(): { x: number; y: number; z: number; yaw: number; pitch: number } {
     return { x: this.position.x, y: this.position.y, z: this.position.z, yaw: this.yaw, pitch: this.pitch };
+  }
+
+  /** Render-only pose interpolated between fixed physics steps. */
+  renderSnapshot(): { x: number; y: number; z: number; yaw: number; pitch: number } {
+    return {
+      x: this.renderPosition.x,
+      y: this.renderPosition.y,
+      z: this.renderPosition.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+    };
   }
 
   restore(value: { x: number; y: number; z: number; yaw: number; pitch: number }): void {
@@ -432,7 +473,10 @@ export class PlayerController {
     if (this.position.y < -8) this.recoverAfterFall();
     this.gliding = false;
     this.clampPitch();
-    this.syncCamera();
+    this.simulationAccumulator = 0;
+    this.previousPosition.copy(this.position);
+    this.renderPosition.copy(this.position);
+    this.syncCamera(this.renderPosition);
   }
 
   private recoverAfterFall(): void {
@@ -441,6 +485,9 @@ export class PlayerController {
       safe.set(0, this.surfaceHeight(0, 0) + PLAYER_STANDING_HEIGHT, 0);
     }
     this.position.copy(safe);
+    this.previousPosition.copy(this.position);
+    this.renderPosition.copy(this.position);
+    this.simulationAccumulator = 0;
     this.verticalVelocity = 0;
     this.flying = false;
     this.descendHeld = false;
@@ -492,10 +539,11 @@ export class PlayerController {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -0.95, 0.45);
   }
 
-  private syncCamera(): void {
-    // A shoulder camera keeps the avatar out of the center reticle while
-    // preserving the familiar orbit controls of a third-person sandbox.
-    const focus = new THREE.Vector3(this.position.x, this.position.y - PLAYER_CAMERA_FOCUS_OFFSET, this.position.z);
+  private syncCamera(position: THREE.Vector3 = this.renderPosition): void {
+    // The camera follows the interpolated render pose, never the raw fixed-step
+    // simulation position. Small collision corrections therefore do not shake
+    // the whole rendered world from one frame to the next.
+    const focus = new THREE.Vector3(position.x, position.y - PLAYER_CAMERA_FOCUS_OFFSET, position.z);
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const aim = focus.clone().addScaledVector(forward, 2.35);

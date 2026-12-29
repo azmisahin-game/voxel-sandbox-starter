@@ -51,6 +51,14 @@ try {
     });
     await page.waitForTimeout(250);
     const flightStart = await save(page);
+    // Importing a world leaves the hidden file input focused in some browsers.
+    // Restore the document's keyboard target before testing the R shortcut.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      document.body.tabIndex = -1;
+      document.body.focus();
+      window.focus();
+    });
     await page.keyboard.press('r');
     await page.locator('#flight-hud').waitFor({ state: 'visible', timeout: 2000 });
     await page.keyboard.down('Space');

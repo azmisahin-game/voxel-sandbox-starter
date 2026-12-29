@@ -986,7 +986,7 @@ renderer.setAnimationLoop(now=>{
     if(now-lastSave>30_000){lastSave=now;void saveCurrentWorld(true);}
   }
   if(active) {
-    const localPosition=player.snapshot();
+    const localPosition=player.renderSnapshot();
     localAvatar.setPose(localPosition,localPosition.yaw);
     localAvatar.updateAnimation(worldTime,player.isMoving,player.isGliding||player.isFlying);
     audio.setGliding(player.isGliding||player.isFlying);

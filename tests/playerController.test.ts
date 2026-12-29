@@ -255,6 +255,46 @@ describe('touch input regression coverage', () => {
     expect(player.consumeFallRecoveryEvent()).toBe(false);
   });
 
+  it('keeps fixed-step movement identical at 30 Hz and 120 Hz render rates', () => {
+    installBrowserMocks();
+    const createPlayer = () => {
+      const physics = {
+        move: (position: {x:number;y:number;z:number}, desired: {x:number;y:number;z:number}) => ({
+          position: {
+            x: position.x + desired.x,
+            y: position.y + desired.y,
+            z: position.z + desired.z,
+          },
+          grounded: false,
+          ceilingHit: false,
+          horizontalBlocked: false,
+          horizontalBlockNormal: null,
+        }),
+      };
+      const player = new PlayerController(
+        new THREE.PerspectiveCamera(),
+        new EventTarget() as unknown as HTMLCanvasElement,
+        () => 0,
+        () => false,
+        physics as never,
+      );
+      player.restore({x:0,y:12,z:0,yaw:0,pitch:0});
+      player.setJoystick(0,1);
+      return player;
+    };
+
+    const thirtyHz = createPlayer();
+    const oneTwentyHz = createPlayer();
+    for (let frame = 0; frame < 60; frame += 1) thirtyHz.update(1/30);
+    for (let frame = 0; frame < 240; frame += 1) oneTwentyHz.update(1/120);
+
+    const atThirty = thirtyHz.snapshot();
+    const atOneTwenty = oneTwentyHz.snapshot();
+    expect(atThirty.x).toBeCloseTo(atOneTwenty.x, 5);
+    expect(atThirty.y).toBeCloseTo(atOneTwenty.y, 5);
+    expect(atThirty.z).toBeCloseTo(atOneTwenty.z, 5);
+  });
+
   it('takes off, climbs while lift is held, and spends wind energy', () => {
     installBrowserMocks();
     const player = new PlayerController(
